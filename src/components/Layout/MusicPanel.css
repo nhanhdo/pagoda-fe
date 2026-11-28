@@ -80,12 +80,6 @@
 }
 .music-mini__external:hover { background: #f3e7da; }
 .music-mini iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
-.music-mini .music-mini__retry {
-  display: block;
-  margin: 2px auto;
-  color: #75421d;
-  font-size: 12px;
-}
 .music-mini.admin-nav-glass.music-mini--mobile {
   bottom: var(--admin-bottom-clearance);
   width: min(var(--music-mini-width), calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
