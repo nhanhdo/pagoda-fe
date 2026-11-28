@@ -361,10 +361,14 @@ function PostImage({ src, title }) {
   const imageWidth = size
     ? `min(100%, ${size.width}px, calc(var(--news-preview-height) * ${size.width / size.height}))`
     : undefined;
+  const portrait = size && size.height > size.width;
+  const templeGate = title?.normalize('NFC').trim().toLowerCase() === 'chùa ngày tết';
 
   return (
     <div className="post-card__media">
-      <button type="button" className="post-card__img" style={{ width: imageWidth }}
+      <button type="button"
+        className={`post-card__img${portrait ? ' post-card__img--portrait' : ''}`}
+        style={{ '--news-image-width': imageWidth, '--news-portrait-position': templeGate ? '50% 32%' : undefined }}
         aria-label={t.news.previewPostImage.replace('{title}', title || '')}
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
