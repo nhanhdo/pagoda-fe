@@ -1160,7 +1160,7 @@ body {
 }
 .app-route :is(
   .pp-card,.fin-card,.bk-card,.dept-card,.cer-card,.rd-card,.tr-card,.um-card,
-  .bf-card,.dn-card,.lib-card,.post-card,.news-widget,.personnel-card,.personnel-surface,
+  .bf-card,.dn-card,.lib-card,.post-card,.personnel-card,.personnel-surface,
   .fin-tabs,.fin-fund,.fin-kpi,.bf-stat,.dn-stat,.rd-stat,.tr-stat,.um-stat,.pp-stat,
   .lib-d__panel,.dc-root,.ant-card
 ) {
@@ -1198,7 +1198,6 @@ body {
 .app-route .bk-card--danger { border-color: #e6bdba; }
 .app-route .dc-event:is(button) { text-align: left; width: 100%; border: 0; font-family: inherit; }
 .app-route .lib-d__panel { animation: m-rise var(--ui-state) var(--ui-ease) backwards; }
-.app-route .news-widget-item:focus-visible { outline-offset: -3px; }
 
 :where(.app-shell,.lg-root,.hp,.not-found) :is(a,button,[tabindex]):focus-visible {
   outline: 2px solid var(--ui-focus); outline-offset: 2px;
@@ -1296,7 +1295,6 @@ body {
 .app-route .fin-fund.is-selected { box-shadow: 0 0 0 1px var(--ui-primary); }
 .app-route .fin-chart g[tabindex]:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .app-route .cer-content { animation-duration: var(--ui-state); }
-.app-route .news-banner::before, .app-route .news-banner::after { display: none; }
 .app-route .news-banner, .app-route .news-banner * { text-shadow: none; }
 .app-route .lib-d__backdrop { inset-inline: 0; }
 .app-route .lib-d__art { width: min(240px, 53vw); border-radius: 18px; animation-duration: var(--ui-enter); }
@@ -1666,10 +1664,10 @@ body {
 }
 .sb-panel .sb-item:hover { background: var(--sb-hover); }
 .sb-panel .sb-item[aria-current] {
-  background: linear-gradient(145deg, #ffffffa3, #fff9f25c);
-  border-color: #ffffffb5 #ffffff75 #a58c6c42 #ffffffb5;
+  background: linear-gradient(145deg, #eff8ff, #dceefa);
+  border-color: #bad9ef;
   box-shadow: inset 0 1px 0 #fff8, 0 1px 4px #3c302812;
-  color: var(--sb-accent);
+  color: #285a7c;
   font-weight: 750;
 }
 .sb-icon {
@@ -1766,7 +1764,6 @@ body {
 .app-drawer .sb-panel .sb-item { min-height: 44px; }
 .app-drawer .sb-label { white-space: normal; overflow-wrap: anywhere; }
 .app-drawer .sb-bottom { position: relative; padding-block: 6px 8px; }
-.app-drawer .sb-item[aria-current] { background: linear-gradient(145deg, #fff9, #f4e4d3a6); }
 .sb-panel button:focus-visible { outline: 2px solid var(--sb-ink); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1788,4 +1785,67 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):is(:hover, :focus-visibl
 button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
   outline: 2px solid #417a5b;
   outline-offset: 2px;
+}
+
+/* Fixed glass shortcuts on mobile, with room for the last item in the scroll area. */
+:is(.admin-shell--mobile, .admin-mobile-notifications) {
+  --admin-bottom-height: 54px;
+  --admin-bottom-offset: calc(10px + env(safe-area-inset-bottom, 0px));
+  --admin-bottom-clearance: calc(var(--admin-bottom-height) + var(--admin-bottom-offset) + 8px);
+}
+.admin-shell--mobile .app-content { scroll-padding-bottom: var(--admin-bottom-clearance); }
+.admin-bottom-nav {
+  position: fixed;
+  inset-inline-start: calc(12px + env(safe-area-inset-left, 0px));
+  inset-inline-end: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: var(--admin-bottom-offset);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 2px;
+  height: var(--admin-bottom-height);
+  padding: 4px;
+  border-radius: 999px;
+}
+@supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
+  .admin-bottom-nav { background-color: rgba(248, 243, 237, .72); }
+}
+.admin-bottom-nav[hidden] { display: none; }
+.admin-bottom-nav__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 1px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nav-glass-ink);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.admin-bottom-nav__item :is(.anticon, .ant-badge) { font-size: 21px; line-height: 1; }
+.admin-bottom-nav__item:is([aria-current="page"], [aria-expanded="true"]) {
+  border-color: #d7b99685;
+  background: #f5e4d1;
+  color: var(--nav-glass-accent);
+}
+.admin-bottom-nav__item:focus-visible { outline-offset: -2px; }
+.admin-mobile-notifications.ant-popover {
+  position: fixed;
+  top: auto !important;
+  bottom: var(--admin-bottom-clearance);
+  left: calc(12px + env(safe-area-inset-left, 0px)) !important;
+  right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+  width: auto;
+  max-width: none;
+}
+.admin-mobile-notifications .notif { width: 100%; }
+.admin-mobile-notifications .notif__list {
+  max-height: min(400px, calc(100dvh - 145px - env(safe-area-inset-bottom, 0px)));
+  overscroll-behavior-y: contain;
 }

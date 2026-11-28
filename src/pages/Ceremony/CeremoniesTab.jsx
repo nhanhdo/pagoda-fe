@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Button, Modal, Form, Input, InputNumber, Select, Switch, DatePicker, Dropdown, Tooltip, message, Segmented,
+  Button, Modal, Form, Input, InputNumber, Select, Switch, DatePicker, Dropdown, message, Segmented,
 } from 'antd';
 import FormDialog from '../../components/FormDialog/FormDialog';
 import {
   EditOutlined, DeleteOutlined, EllipsisOutlined, EnvironmentOutlined, LockOutlined, UnlockOutlined,
-  TeamOutlined, ArrowRightOutlined, CalendarOutlined,
+  ArrowRightOutlined, CalendarOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import api from '../../api/axios';
 import LotusEmpty from '../../components/LotusEmpty/LotusEmpty';
 import CountUp from '../../components/CountUp/CountUp';
-import { KIND_TONE, lunarLabel, daysUntil } from './ceremonyShared';
-import { compactVnd } from '../Finance/financeShared';
+import { lunarLabel, daysUntil } from './ceremonyShared';
+import { compactVnd, vnd } from '../Finance/financeShared';
 import { initializeForm, guardedClose } from '../../utils/formGuard';
 
 const PRESETS = [
@@ -191,11 +191,19 @@ export default function CeremoniesTab({ C, t, lang, ceremonies, funds, canWrite,
 
   return (
     <>
-      <div className="cer-grid">
+      <div className={`cer-grid${ceremonies.length <= 2 ? ' cer-grid--few' : ''}`}>
         {ceremonies.map(c => {
-          const tone = KIND_TONE[c.ceremonyType] || KIND_TONE['cả_hai'];
           const left = daysUntil(c.solarDate);
           const s = c.stats || {};
+          const past = left !== null && left < 0;
+          const registrations = (s.registrations?.['cầu_an'] || 0) + (s.registrations?.['cầu_siêu'] || 0);
+          const registrationLabel = registrations === 1
+            ? C.registrationCountOne
+            : registrations > 1 ? C.registrationCount.replace('{n}', registrations) : C.noRegistrations;
+          const lunar = lunarLabel(c.lunarDay, c.lunarMonth, lang);
+          const lunarDate = lunar && (lang === 'en' ? lunar : `${lunar} · ${c.lunarDay}/${c.lunarMonth} ${C.lunarShort}`);
+          const date = dayjs(c.solarDate);
+          const hasDate = Boolean(c.solarDate) && date.isValid();
           const menu = {
             items: [
               { key: 'edit', icon: <EditOutlined />, label: t.common.edit },
@@ -209,46 +217,55 @@ export default function CeremoniesTab({ C, t, lang, ceremonies, funds, canWrite,
             },
           };
           return (
-            <article key={c.id} className={`cer-card cer-ceremony${left !== null && left < 0 ? ' is-past' : ''}`} style={{ '--tone': tone.c, '--tone-soft': tone.s }}>
+            <article key={c.id} className="cer-card cer-ceremony">
               <div className="cer-ceremony__top">
-                <div className="cer-date-tile">
-                  <span>{c.solarDate ? dayjs(c.solarDate).format('MM/YYYY') : '—'}</span>
-                  <strong>{c.solarDate ? dayjs(c.solarDate).format('DD') : '—'}</strong>
-                </div>
+                {hasDate ? (
+                  <time className="cer-date-tile" dateTime={date.format('YYYY-MM-DD')}>
+                    <strong>{date.format('DD')}</strong>
+                    <span>{date.format('MM/YYYY')}</span>
+                  </time>
+                ) : <span className="cer-date-tile">—</span>}
                 <div className="cer-ceremony__titles">
                   <h3>{c.name}</h3>
-                  <div className="cer-ceremony__lunar">{lunarLabel(c.lunarDay, c.lunarMonth, lang)} · {c.lunarDay}/{c.lunarMonth} {C.lunarShort} {c.year}</div>
+                  {lunarDate && <div className="cer-ceremony__lunar">{lunarDate}</div>}
+                  {c.location && (
+                    <div className="cer-ceremony__loc"><EnvironmentOutlined aria-hidden="true" /> {c.location}</div>
+                  )}
                 </div>
                 {canWrite && (
                   <Dropdown menu={menu} trigger={['click']} placement="bottomRight">
-                    <Button type="text" className="cer-more" icon={<EllipsisOutlined style={{ fontSize: 18 }} />} />
+                    <Button type="text" className="cer-more" icon={<EllipsisOutlined />} aria-label={C.ceremonyActions} />
                   </Dropdown>
                 )}
               </div>
 
               <div className="cer-ceremony__tags">
-                <span className="tbl-pill" style={{ color: tone.c, background: tone.s }}>{C.types[c.ceremonyType]}</span>
-                <span className={`tbl-pill cer-state${c.registrationOpen ? ' is-open' : ''}`}>
-                  {c.registrationOpen ? <UnlockOutlined /> : <LockOutlined />}{c.registrationOpen ? C.open : C.closed}
-                </span>
+                <span className="cer-kind">{C.types[c.ceremonyType]}</span>
                 {left !== null && (
-                  <span className={`cer-countdown${left === 0 ? ' is-today' : left < 0 ? ' is-past' : ''}`}>
-                    {left === 0 ? C.today : left > 0 ? C.inDays.replace('{n}', left) : C.passed}
+                  <span className={`cer-countdown${left === 0 ? ' is-today' : past ? ' is-past' : ''}`}>
+                    {left === 0 ? C.today : past ? C.passed : C.inDays.replace('{n}', left)}
                   </span>
                 )}
-              </div>
-              {c.location && <div className="cer-ceremony__loc"><EnvironmentOutlined /> {c.location}</div>}
-
-              <div className="cer-ceremony__stats">
-                <div><strong><CountUp value={s.names?.['cầu_an'] || 0} /></strong><span>{C.namesAn}</span></div>
-                <div><strong><CountUp value={s.names?.['cầu_siêu'] || 0} /></strong><span>{C.namesSieu}</span></div>
-                <div><strong>{compactVnd(s.offering || 0, lang)}</strong><span>{C.offering}</span></div>
+                <span className={`tbl-pill cer-state${c.registrationOpen ? ' is-open' : ''}`}>
+                  {c.registrationOpen ? <UnlockOutlined /> : <LockOutlined />}
+                  {c.registrationOpen ? (past ? C.stillOpen : C.open) : C.closed}
+                </span>
               </div>
 
-              <button type="button" className="cer-ceremony__cta" onClick={() => onOpenRegistrations(c.id)}>
-                <TeamOutlined /> {C.viewRegistrations.replace('{n}', (s.registrations?.['cầu_an'] || 0) + (s.registrations?.['cầu_siêu'] || 0))}
-                <ArrowRightOutlined className="cer-arrow" />
-              </button>
+              <div className="cer-ceremony__bottom">
+                <dl className="cer-ceremony__stats">
+                  <div><dt>{C.namesAn}</dt><dd><CountUp value={s.names?.['cầu_an'] || 0} /></dd></div>
+                  <div><dt>{C.namesSieu}</dt><dd><CountUp value={s.names?.['cầu_siêu'] || 0} /></dd></div>
+                  <div><dt>{C.offering}</dt><dd title={vnd(s.offering)}>{compactVnd(s.offering || 0, lang)}</dd></div>
+                </dl>
+
+                <div className="cer-ceremony__footer">
+                  <span>{registrationLabel}</span>
+                  <button type="button" className="cer-ceremony__cta" onClick={() => onOpenRegistrations(c.id)}>
+                    {C.viewCeremonyRegistrations} <ArrowRightOutlined aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
             </article>
           );
         })}

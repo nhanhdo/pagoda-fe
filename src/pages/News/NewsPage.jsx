@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PageSpinner from '../../components/PageSpinner/PageSpinner';
 import {
-  Tabs, Tag, Button, Modal, Form, Input, Select, DatePicker, TimePicker,
-  message, Popconfirm, Space, Spin, Upload, Switch, Typography, Avatar, Dropdown,
-  Calendar, Badge, Tooltip, Segmented, Image,
+  Button, Modal, Form, Input, Select, DatePicker, TimePicker,
+  message, Popconfirm, Spin, Upload, Switch, Typography, Avatar, Dropdown,
+  Calendar, Tooltip, Segmented, Image,
 } from 'antd';
 import FormDialog, { FormSectionHeading } from '../../components/FormDialog/FormDialog';
 import {
@@ -34,7 +34,7 @@ const AVATAR_TONE = { background: '#fbf1e4', color: '#a2652a' };
 
 dayjs.extend(relativeTime);
 
-const { Title, Paragraph, Text } = Typography;
+const { Paragraph } = Typography;
 const { TextArea } = Input;
 
 const TYPE_CFG = {
@@ -129,7 +129,8 @@ function CommentSection({ postId, onCountChange }) {
   const { t } = useLanguage();
   const [showAllComments, setShowAllComments] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());   // threads with all replies shown
-  const [comments, setComments] = useState([]);
+  const [commentRows, setComments] = useState(null);
+  const comments = commentRows ?? [];
   const [loadingCmt, setLoadingCmt] = useState(false);
   const [inputVal, setInputVal] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -141,12 +142,12 @@ function CommentSection({ postId, onCountChange }) {
   onCountRef.current = onCountChange;
 
   const updateComments = (next) => {
-    setComments(prev => {
-      const list = typeof next === 'function' ? next(prev) : next;
-      onCountRef.current?.(list.length);
-      return list;
-    });
+    setComments(prev => typeof next === 'function' ? next(prev ?? []) : next);
   };
+
+  useEffect(() => {
+    if (commentRows !== null) onCountRef.current?.(commentRows.length);
+  }, [commentRows]);
 
   // Initial load + live refresh every 10s while this thread is open and the tab is visible
   useEffect(() => {
@@ -365,7 +366,6 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
   }, [focused]);
   const [commentCount, setCommentCount] = useState(post.commentCount ?? 0);
   const cfg = TYPE_CFG[post.type] || TYPE_CFG.article;
-  const typeLabel = { event: t.news.typeEvent, news: t.news.typeNews, article: t.news.typeArticle }[post.type] || t.news.typeArticle;
   const authorName = post.author?.dharmName || post.author?.fullName || post.userAuthor?.username || t.news.guestAuthor;
   const initial = initialOf(authorName);
   const timeAgo = dayjs(post.createdAt).fromNow();
@@ -406,13 +406,8 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
           </div>
           <div className="post-card__tags">
             {post.isPinned && (
-              <Tooltip title={t.news.pinned}>
-                <span className="post-card__pin"><PushpinFilled /></span>
-              </Tooltip>
+              <span className="post-card__pin"><PushpinFilled aria-hidden="true" /> {t.news.filterPinned}</span>
             )}
-            <span className="post-card__type" style={{ color: cfg.color, background: cfg.bg }}>
-              {cfg.icon}{typeLabel}
-            </span>
             {canEdit && (
               <Dropdown menu={menu} trigger={['click']} placement="bottomRight">
                 <Button type="text" className="post-card__more" aria-label={t.news.postActions} icon={<EllipsisOutlined style={{ fontSize: 18 }} />} />
@@ -421,27 +416,27 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
           </div>
         </header>
 
-        <h3 className="post-card__title">{post.title}</h3>
-
-        {post.type === 'event' && (post.eventDate || post.eventLocation) && (
-          <div className="post-card__event">
-            {post.eventDate && (
-              <div className="post-card__date-tile">
-                <span>{shortMonth(post.eventDate, lang)}</span>
-                <strong>{dayjs(post.eventDate).format('DD')}</strong>
+        <div className="post-card__heading">
+          {post.type === 'event' && post.eventDate && (
+            <time className="post-card__date-tile" dateTime={dayjs(post.eventDate).format('YYYY-MM-DD')}>
+              <strong>{dayjs(post.eventDate).format('DD')}</strong>
+              <span>{shortMonth(post.eventDate, lang)}</span>
+            </time>
+          )}
+          <div className="post-card__heading-text">
+            <h3 className="post-card__title">{post.title}</h3>
+            {post.type === 'event' && (
+              <div className="post-card__event-info">
+                {(post.eventDate || post.eventTime) && (
+                  <div><ClockCircleOutlined aria-hidden="true" />
+                    {[post.eventDate && dayjs(post.eventDate).format('dddd, DD/MM/YYYY'), post.eventTime].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+                {post.eventLocation && <div><EnvironmentOutlined aria-hidden="true" />{post.eventLocation}</div>}
               </div>
             )}
-            <div className="post-card__event-info">
-              {post.eventDate && (
-                <div>
-                  <CalendarOutlined />{dayjs(post.eventDate).format('dddd, DD/MM/YYYY')}
-                  {post.eventTime && <span style={{ marginLeft: 10 }}><ClockCircleOutlined />{post.eventTime}</span>}
-                </div>
-              )}
-              {post.eventLocation && <div><EnvironmentOutlined />{post.eventLocation}</div>}
-            </div>
           </div>
-        )}
+        </div>
 
         {post.content && (
           <Paragraph className="post-card__content" ellipsis={{ rows: 3, expandable: true, symbol: t.news.readMore }}>
@@ -451,7 +446,7 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
       </div>
 
       {post.coverImage && (
-        <div className="post-card__media" style={{ '--media-bg': `url("${imgSrc(post.coverImage)}")` }}>
+        <div className="post-card__media">
           <Image
             src={imgSrc(post.coverImage)}
             alt={post.title || ''}
@@ -469,8 +464,8 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
           aria-expanded={showComments}
         >
           <CommentOutlined />
-          {t.news.comment}
-          {commentCount > 0 && <span className="post-card__count">{commentCount}</span>}
+          {commentCount === 1 ? t.news.commentCountOne
+            : commentCount > 1 ? t.news.commentCountMany.replace('{n}', commentCount) : t.news.comment}
         </button>
       </footer>
 
@@ -512,6 +507,7 @@ function PendingPostCard({ post, onApprove, onReject, focused, focusKey, fresh }
             </Tooltip>
           </div>
           <div className="post-card__tags">
+            <span className="post-card__pending-label">{t.news.tabPending}</span>
             <span className="post-card__type" style={{ color: cfg.color, background: cfg.bg }}>
               {cfg.icon}{typeLabel}
             </span>
@@ -852,7 +848,7 @@ function EventCalendarView({ events, canEdit, onDblClickDate }) {
       <div className="news-cal-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
 
         {/* Solar + Lunar date card */}
-        <div style={{ background: 'linear-gradient(160deg, #f6b38a 0%, #e98a6a 55%, #d9646c 100%)', borderRadius: 16, padding: '18px 16px', color: '#fff', textAlign: 'center', boxShadow: '0 8px 22px rgba(217,100,108,.25)' }}>
+        <div className="news-calendar-date">
           <div style={{ fontSize: 11, opacity: 0.75, letterSpacing: 1.2, fontWeight: 600, textTransform: 'uppercase', marginBottom: 2 }}>
             {sel.format('dddd')}
           </div>
@@ -862,7 +858,7 @@ function EventCalendarView({ events, canEdit, onDblClickDate }) {
           <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>
             {CL.monthYear.replace('{m}', sel.format('MM')).replace('{y}', sel.format('YYYY'))}
           </div>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.25)', marginTop: 12, paddingTop: 10 }}>
+          <div style={{ borderTop: '1px solid #e5cfb7', marginTop: 12, paddingTop: 10 }}>
             <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2 }}>{CL.lunar}</div>
             <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1 }}>
               {selLunar.day < 10 ? `0${selLunar.day}` : selLunar.day}
@@ -1006,8 +1002,8 @@ export default function NewsPage() {
       fetchPending();
       return;
     }
-    if (focusTab && ['article', 'news', 'event', 'calendar'].includes(focusTab) && !focusPostId) {
-      setActiveTab(focusTab);
+    if (focusTab && !focusPostId) {
+      setActiveTab(focusTab === 'event' || focusTab === 'calendar' ? focusTab : 'article');
       return;
     }
     if (!focusPostId || loading) return;
@@ -1015,12 +1011,12 @@ export default function NewsPage() {
     if (type) {
       setSearchText('');
       setActiveFilter('all');
-      setActiveTab(type);
+      setActiveTab(type === 'news' ? 'article' : type);
     }
   }, [focusPostId, focusTab, loading, posts, location.key, canApprove]);
 
   const getDisplayPosts = (type) => {
-    let arr = posts[type] || [];
+    let arr = type === 'article' ? feedPosts : posts[type] || [];
     if (searchText.trim()) {
       const q = searchText.toLowerCase();
       arr = arr.filter(p => p.title?.toLowerCase().includes(q) || p.content?.toLowerCase().includes(q));
@@ -1036,7 +1032,9 @@ export default function NewsPage() {
     { key: 'month',  label: t.news.filterThisMonth },
   ];
 
-  const cnt = (key) => posts[key].length;
+  const feedPosts = [...posts.article, ...posts.news].sort((a, b) =>
+    Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) || dayjs(b.createdAt).valueOf() - dayjs(a.createdAt).valueOf());
+  const cnt = (key) => (key === 'article' ? feedPosts : posts[key]).length;
   const count = (n, warn) => n > 0
     ? <span className={`news-tab-count${warn ? ' news-tab-count--warn' : ''}`}>{n}</span>
     : null;
@@ -1048,8 +1046,6 @@ export default function NewsPage() {
   const tabs = [
     { key: 'article',  label: <span><ReadOutlined />{t.news.tabFeed}{count(cnt('article'))}</span>,
       content: feed('article', <ReadOutlined />, t.news.emptyArticle) },
-    { key: 'news',     label: <span><ThunderboltOutlined />{t.news.typeNews}{count(cnt('news'))}</span>,
-      content: feed('news', <ThunderboltOutlined />, t.news.emptyNews) },
     { key: 'event',    label: <span><CalendarOutlined />{t.news.tabEvents}{count(cnt('event'))}</span>,
       content: feed('event', <CalendarOutlined />, t.news.emptyEvents) },
     { key: 'calendar', label: <span><ScheduleOutlined />{t.news.tabCalendar}</span>,
@@ -1076,23 +1072,48 @@ export default function NewsPage() {
       ),
     }] : []),
   ];
-  const tabItems = tabs.map(({ key, label }) => ({ key, label }));
-  const activeContent = (tabs.find(x => x.key === activeTab) || tabs[0]).content;
-  const showFilters = ['article', 'news', 'event'].includes(activeTab);
+  const currentTab = tabs.find(tab => tab.key === activeTab) || tabs[0];
+  const showFilters = currentTab.key === 'article' || currentTab.key === 'event';
+  const tabsRef = useRef(null);
+  useEffect(() => {
+    const track = tabsRef.current;
+    const selected = track?.querySelector('[aria-selected="true"]');
+    if (!selected) return;
+    const showSelected = () => {
+      const bounds = track.getBoundingClientRect();
+      const tabBounds = selected.getBoundingClientRect();
+      if (tabBounds.left < bounds.left) track.scrollLeft += tabBounds.left - bounds.left;
+      else if (tabBounds.right > bounds.right) track.scrollLeft += tabBounds.right - bounds.right;
+    };
+    showSelected();
+    const observer = new ResizeObserver(showSelected);
+    observer.observe(track);
+    observer.observe(selected);
+    return () => observer.disconnect();
+  }, [currentTab.key, lang]);
 
-  const upcomingEvents = posts.event
-    .filter(p => p.eventDate && !dayjs(p.eventDate).isBefore(dayjs(), 'day'))
-    .slice(0, 4);
-
-  const pinnedPosts = [...posts.event, ...posts.news, ...posts.article]
-    .filter(p => p.isPinned)
-    .slice(0, 3);
-
-  const typeLabels = { event: t.news.typeEvent, news: t.news.typeNews, article: t.news.typeArticle };
-  const showSidebar = activeTab !== 'calendar' && (upcomingEvents.length > 0 || pinnedPosts.length > 0);
+  const selectTab = key => {
+    setActiveTab(key);
+    setSearchText('');
+    setActiveFilter('all');
+  };
+  const onTabKeyDown = event => {
+    const index = tabs.findIndex(tab => tab.key === currentTab.key);
+    const targets = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    const next = tabs[targets[event.key]];
+    selectTab(next.key);
+    tabsRef.current.querySelector(`#news-tab-${next.key}`)?.focus({ preventScroll: true });
+  };
 
   return (
-    <div>
+    <div className="news-page">
       {/* ── Banner ── */}
       <div className="news-banner section-anim section-d0">
         <div className="news-banner__main">
@@ -1108,111 +1129,59 @@ export default function NewsPage() {
             className="news-add-btn add-action"
             title={canEdit ? t.news.shareDescription : t.news.pendingDescription}
             type="primary"
-            style={{ fontWeight: 700, height: 40, borderRadius: 10, fontSize: 14, position: 'relative', zIndex: 1 }}
           >
             {t.news.addNew}
           </Button>
         )}
       </div>
 
-      {/* ── 2 cột: Feed + Sidebar ── */}
-      <div className={`news-layout section-anim section-d1${showSidebar ? ' has-rail' : activeTab !== 'calendar' ? ' is-centered' : ''}`}>
-
-        {/* ── CỘT TRÁI: Feed ── */}
-        <div className="news-feed-col">
-          <div className="news-toolbar">
-            <Tabs
-              className="news-feed-tabs"
-              activeKey={activeTab}
-              onChange={key => { setActiveTab(key); setSearchText(''); setActiveFilter('all'); }}
-              items={tabItems}
-            />
-            {showFilters && (
-              <div className="news-toolbar__filters">
-                <Input
-                  className="news-search" aria-label={t.common.search}
-                  prefix={<SearchOutlined style={{ color: '#7a6a5c' }} />}
-                  placeholder={t.news.searchPlaceholder}
-                  value={searchText}
-                  onChange={e => setSearchText(e.target.value)}
-                  allowClear
-                />
-                <Segmented
-                  value={activeFilter}
-                  onChange={setActiveFilter}
-                  options={FILTERS.map(f => ({
-                    value: f.key,
-                    label: (
-                      <span className="news-seg">
-                        {f.key === 'pinned' && <PushpinOutlined />}
-                        {f.key === 'month' && <CalendarOutlined />}
-                        {f.label}
-                      </span>
-                    ),
-                  }))}
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="news-feed-content m-fade-in" key={activeTab}>{activeContent}</div>
+      <div className="news-toolbar">
+        <div className="news-feed-tabs" ref={tabsRef} role="tablist" aria-label={t.news.title} onKeyDown={onTabKeyDown}>
+          {tabs.map(tab => (
+            <button type="button" role="tab" id={`news-tab-${tab.key}`} key={tab.key}
+              aria-selected={currentTab.key === tab.key} aria-controls={`news-panel-${tab.key}`}
+              tabIndex={currentTab.key === tab.key ? 0 : -1} onClick={() => selectTab(tab.key)}>
+              {tab.label}
+            </button>
+          ))}
         </div>
-
-        {/* ── CỘT PHẢI: Sidebar ── */}
-        {showSidebar && (
-          <aside className="news-sidebar">
-            {upcomingEvents.length > 0 && (
-              <div className="news-widget">
-                <div className="news-widget-header">
-                  <CalendarOutlined style={{ color: '#cf5f68' }} /> {t.news.sidebarUpcoming}
-                </div>
-                <div className="news-widget-list">
-                  {upcomingEvents.map(ev => (
-                    <button type="button" key={ev.id} className="news-widget-item" onClick={() => navigate(`/app/news?post=${ev.id}`)}>
-                      <div className="news-widget-date">
-                        <strong>{dayjs(ev.eventDate).format('DD')}</strong>
-                        <span>{shortMonth(ev.eventDate, lang)}</span>
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="news-widget-item__title">{ev.title}</div>
-                        {ev.eventLocation && (
-                          <div className="news-widget-item__sub"><EnvironmentOutlined style={{ marginRight: 4 }} />{ev.eventLocation}</div>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {pinnedPosts.length > 0 && (
-              <div className="news-widget">
-                <div className="news-widget-header">
-                  <PushpinOutlined style={{ color: '#d39a2c' }} /> {t.news.sidebarPinned}
-                </div>
-                <div className="news-widget-list">
-                  {pinnedPosts.map(p => {
-                    const cfg = TYPE_CFG[p.type] || TYPE_CFG.article;
-                    return (
-                      <button type="button" key={p.id} className="news-widget-item" onClick={() => navigate(`/app/news?post=${p.id}`)}>
-                        <span className="news-widget-dot" style={{ background: cfg.color }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div className="news-widget-item__title">{p.title}</div>
-                          <div className="news-widget-item__sub" style={{ color: cfg.color }}>{typeLabels[p.type]}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </aside>
+        {showFilters && (
+          <div className="news-toolbar__filters">
+            <Input
+              className="news-search" aria-label={t.common.search}
+              prefix={<SearchOutlined style={{ color: '#7a6a5c' }} />}
+              placeholder={t.news.searchPlaceholder}
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              allowClear
+            />
+            <Segmented
+              value={activeFilter}
+              onChange={setActiveFilter}
+              options={FILTERS.map(f => ({
+                value: f.key,
+                label: (
+                  <span className="news-seg">
+                    {f.key === 'pinned' && <PushpinOutlined />}
+                    {f.key === 'month' && <CalendarOutlined />}
+                    {f.label}
+                  </span>
+                ),
+              }))}
+            />
+          </div>
         )}
       </div>
+      {tabs.map(tab => (
+        <div id={`news-panel-${tab.key}`} key={tab.key} className="news-feed-content"
+          role="tabpanel" aria-labelledby={`news-tab-${tab.key}`} hidden={tab.key !== currentTab.key}>
+          {tab.key === currentTab.key ? tab.content : null}
+        </div>
+      ))}
 
       <PostFormModal
         open={modalOpen} onClose={() => setModalOpen(false)}
-        editRecord={editRecord} type={activeTab} onSaved={() => { fetchAll(); fetchPending(); }}
+        editRecord={editRecord} type={currentTab.key === 'event' || currentTab.key === 'calendar' ? 'event' : 'article'} onSaved={() => { fetchAll(); fetchPending(); }}
         canEdit={canEdit}
       />
 

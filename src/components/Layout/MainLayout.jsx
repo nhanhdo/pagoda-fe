@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useOutlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useOutlet, useNavigate, useLocation } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
   Layout, Dropdown, Space, Modal, Form, Input,
@@ -160,7 +160,7 @@ function relTime(iso, t) {
 }
 
 /* ── Notification Bell ────────────────────────────────── */
-function NotificationBell() {
+function NotificationBell({ mobile = false }) {
   const [open, setOpen]                   = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unread, setUnread]               = useState(0);
@@ -168,9 +168,9 @@ function NotificationBell() {
   const [ringing, setRinging]             = useState(false);
   const prevUnread = useRef(0);
   useEffect(() => {
-    if (unread > prevUnread.current) setRinging(true);
+    if (!mobile && unread > prevUnread.current) setRinging(true);
     prevUnread.current = unread;
-  }, [unread]);
+  }, [unread, mobile]);
   const { t, lang } = useLanguage();
   const { isAdmin, hasRole } = useAuth();
   const navigate = useNavigate();
@@ -180,6 +180,7 @@ function NotificationBell() {
   // ref so handleOpenChange always has latest list (avoids stale closure)
   const notifsRef = React.useRef([]);
   const openRef = React.useRef(false);
+  const bellRef = useRef(null);
   const tRef = React.useRef(t);
   tRef.current = t;
   const signatureRef = React.useRef('');
@@ -339,6 +340,18 @@ function NotificationBell() {
     }
   };
 
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = event => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      openRef.current = false;
+      bellRef.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [open]);
+
   const markRead = (ids) => {
     addToStore(READ_KEY, ids);
     addToStore(SEEN_KEY, ids);
@@ -350,7 +363,9 @@ function NotificationBell() {
       open={open}
       onOpenChange={handleOpenChange}
       trigger="click"
-      placement="bottomRight"
+      placement={mobile ? "topRight" : "bottomRight"}
+      overlayClassName={mobile ? "admin-mobile-notifications" : undefined}
+      arrow={!mobile}
       content={
         <NotificationPanel
           notifications={notifications}
@@ -365,16 +380,18 @@ function NotificationBell() {
       overlayInnerStyle={{ padding: 0, borderRadius: 10, overflow: 'hidden' }}
       overlayStyle={{ zIndex: 1100 }}
     >
-      <Badge count={unread} size="small" offset={[-4, 4]} color="#d9646c">
-        <button
-          type="button"
-          className={`hdr-icon-btn${open ? ' is-open' : ''}${ringing ? ' is-ringing' : ''}`}
-          aria-label={t.layout.notifications}
-          onAnimationEnd={() => setRinging(false)}
-        >
-          <BellOutlined />
-        </button>
-      </Badge>
+      <button
+        ref={bellRef}
+        type="button"
+        className={`${mobile ? 'admin-bottom-nav__item' : 'hdr-icon-btn'}${open ? ' is-open' : ''}${!mobile && ringing ? ' is-ringing' : ''}`}
+        aria-label={t.layout.notifications}
+        aria-expanded={open}
+        onAnimationEnd={() => setRinging(false)}
+      >
+        <Badge count={unread} size="small" offset={[3, 0]} color="#b74c52">
+          <BellOutlined aria-hidden="true" />
+        </Badge>
+      </button>
     </Popover>
   );
 }
@@ -469,6 +486,7 @@ export default function MainLayout() {
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerViewport, setDrawerViewport] = useState(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [pageQuery, setPageQuery] = useState('');
   const searchRef = useRef(null);
   const focusSearch = useRef(false);
@@ -518,6 +536,28 @@ export default function MainLayout() {
     '/app/users':              { label: t.layout.pageTitle.users,             icon: <SafetyCertificateOutlined /> },
     '/app/backup':             { label: t.layout.pageTitle.backup,            icon: <CloudServerOutlined /> },
   };
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isMobile || !viewport) {
+      setKeyboardOpen(false);
+      return;
+    }
+    const update = () => {
+      const input = document.activeElement;
+      const isEditing = input?.matches('textarea, input:not([readonly]):not([type="checkbox"]):not([type="radio"]), [contenteditable="true"]');
+      setKeyboardOpen(Boolean(isEditing && Math.abs(viewport.scale - 1) < .01 && window.innerHeight - viewport.height > 100));
+    };
+    viewport.addEventListener('resize', update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', update);
+    update();
+    return () => {
+      viewport.removeEventListener('resize', update);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', update);
+    };
+  }, [isMobile]);
 
   const collapsed = !isMobile && sidebarPreference;
   useEffect(() => {
@@ -656,6 +696,12 @@ export default function MainLayout() {
     if (next) setPageQuery('');
   };
 
+  const mobileDestinations = [
+    { path: '/app/dashboard', label: t.nav.dashboard, icon: <AppstoreOutlined /> },
+    { path: '/app/duty-schedule', label: t.layout.mobileDuty, icon: <CalendarOutlined /> },
+    { path: '/app/news', label: t.layout.mobileNews, icon: <NotificationOutlined /> },
+  ];
+
   const toggleLabel = isMobile || !collapsed ? t.layout.collapseMenu : t.layout.expandMenu;
   const accountButton = (
     <button type="button" className="sb-account" aria-label={t.layout.accountMenu} aria-haspopup="menu">
@@ -743,18 +789,6 @@ export default function MainLayout() {
         </div>
 
         <div className="hdr-left">
-          {isMobile && (
-            <button
-              type="button"
-              className="hdr-toggle"
-              ref={mobileToggleRef}
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t.layout.expandMenu}
-              aria-expanded={drawerOpen}
-            >
-              <MenuUnfoldOutlined />
-            </button>
-          )}
           <span className="hdr-page-compact">
             {PAGE_TITLES[sectionPath]?.label || t.layout.defaultPageTitle}
           </span>
@@ -763,7 +797,7 @@ export default function MainLayout() {
         <div className="hdr-actions">
           <LangToggle />
 
-          <NotificationBell />
+          {!isMobile && <NotificationBell />}
         </div>
       </Header>
       {!isMobile && <aside className="sb-rail">{sidebarContent}</aside>}
@@ -788,7 +822,7 @@ export default function MainLayout() {
           key={location.pathname}
           className="app-route"
           initialOpacity={0.9}
-          style={{ minHeight: '100%', paddingBottom: isMobile ? 'calc(16px + env(safe-area-inset-bottom, 0px))' : 0 }}
+          style={{ minHeight: '100%', paddingBottom: isMobile ? 'var(--admin-bottom-clearance)' : 0 }}
         >
           {outlet}
           <footer className="admin-glass admin-footer">
@@ -797,6 +831,23 @@ export default function MainLayout() {
           </footer>
         </Fade>
       </Content>
+
+      {isMobile && (
+        <nav className="admin-nav-glass admin-bottom-nav" aria-label={t.layout.mobileNavigation} hidden={keyboardOpen}>
+          {mobileDestinations.map(({ path, label, icon }) => (
+            <Link key={path} to={path} className="admin-bottom-nav__item" aria-label={label}
+              aria-current={sectionPath === path ? 'page' : undefined}>
+              <span aria-hidden="true">{icon}</span>
+            </Link>
+          ))}
+          <NotificationBell mobile />
+          <button type="button" className="admin-bottom-nav__item" ref={mobileToggleRef} aria-label={t.layout.mobileMenu}
+            onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen}
+            aria-controls={drawerOpen ? 'admin-navigation' : undefined}>
+            <MenuUnfoldOutlined aria-hidden="true" />
+          </button>
+        </nav>
+      )}
 
       <Modal open={profileOpen} onCancel={() => setProfileOpen(false)} footer={null}
         title={<span style={{ color: '#5a3a22', fontWeight: 700 }}>{t.auth.profile}</span>} width={480}>
