@@ -150,19 +150,19 @@
   border-radius: inherit;
 }
 @media (min-width: 992px) {
+  #news-panel-article {
+    max-width: 920px;
+    margin-inline: auto;
+  }
   #news-panel-article .post-card__media {
     --news-preview-height: 80vh;
     --news-preview-height: 80svh;
   }
   #news-panel-article .post-card__img--portrait {
-    width: min(100%, 840px);
-    aspect-ratio: 4 / 3;
+    width: min(100%, 680px, var(--news-image-natural-width));
   }
   #news-panel-article .post-card__img--portrait img {
-    height: 100%;
     max-height: none;
-    object-fit: cover;
-    object-position: var(--news-portrait-position, center);
   }
 }
 @media (max-width: 767px) {
