@@ -1144,7 +1144,7 @@ export default function NewsPage() {
   };
 
   return (
-    <div className="news-page">
+    <div className={`news-page${currentTab.key === 'article' ? ' news-page--article' : ''}`}>
       {/* ── Banner ── */}
       <div className="news-banner section-anim section-d0">
         <div className="news-banner__main">

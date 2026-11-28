@@ -150,9 +150,8 @@
   border-radius: inherit;
 }
 @media (min-width: 992px) {
-  #news-panel-article {
+  .news-page--article {
     max-width: 920px;
-    margin-inline: auto;
   }
   #news-panel-article .post-card__media {
     --news-preview-height: 80vh;
