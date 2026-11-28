@@ -1354,10 +1354,7 @@ body {
 }
 .app-shell.admin-shell {
   --admin-inset: 16px;
-  background:
-    radial-gradient(ellipse 590px 460px at 0% 0%, #9a877254 0%, transparent 83%),
-    radial-gradient(ellipse 500px 62% at 0% 92%, #cb9a6863 0%, transparent 82%),
-    #F5F2EC !important;
+  background: var(--music-wallpaper, var(--music-wallpaper-default)) !important;
 }
 .admin-shell .admin-glass {
   background: rgba(255, 255, 255, .92);
@@ -1841,7 +1838,7 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
 }
 
 /* Fixed glass shortcuts on mobile, with room for the last item in the scroll area. */
-:is(.admin-shell--mobile, .admin-mobile-notifications) {
+:is(.admin-shell--mobile, .admin-mobile-notifications, .music-mini--mobile) {
   --admin-bottom-height: 60px;
   --admin-bottom-offset: calc(10px + env(safe-area-inset-bottom, 0px));
   --admin-bottom-clearance: calc(var(--admin-bottom-height) + var(--admin-bottom-offset) + 8px);

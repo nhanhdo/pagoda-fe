@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons';
 import { useAuth } from '../../contexts/AuthContext';
 import DharmaWheel from '../DharmaWheel/DharmaWheel';
+import MusicPanel from './MusicPanel';
 import LangToggle from '../LangToggle/LangToggle';
 import { Fade } from '../AnimateUI/Effects';
 import api from '../../api/axios';
@@ -834,6 +835,7 @@ export default function MainLayout() {
 
         <div className="hdr-actions">
           <LangToggle />
+          <MusicPanel mobile={isMobile} />
 
           {!isMobile && <NotificationBell />}
         </div>
