@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import NotFoundPage from './pages/NotFound/NotFoundPage';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -55,6 +55,13 @@ const FinanceRoute = ({ children }) => {
 
 const AppRoutes = () => {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    if (window.matchMedia('(max-width: 767px)').matches
+      && document.querySelector('.hp:not(.hp--showcase), .lg-root, .not-found')) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname]);
 
   return (
     <Routes>

@@ -4,6 +4,7 @@ import { PlusOutlined, SearchOutlined, CalendarOutlined } from '@ant-design/icon
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../contexts/AuthContext';
+import { getAppScrollElement } from '../../utils/appScroll';
 import { useLanguage } from '../../i18n/LanguageContext';
 import DharmaWheel from '../../components/DharmaWheel/DharmaWheel';
 import LotusEmpty from '../../components/LotusEmpty/LotusEmpty';
@@ -58,7 +59,7 @@ export default function LibraryPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
   useCreateParam(() => setForm({ open: true, record: null }), canEdit);
 
-  const scrollContainer = () => root.current?.closest('.ant-layout-content');
+  const scrollContainer = () => getAppScrollElement(root.current);
   const openDetail = (id) => {
     libraryReturn = { key: location.key, top: scrollContainer()?.scrollTop ?? 0 };
     navigate(`/app/library/${id}`, { state: { libraryList: true } });

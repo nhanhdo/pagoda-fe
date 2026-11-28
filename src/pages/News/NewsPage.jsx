@@ -354,6 +354,43 @@ function CommentSection({ postId, onCountChange }) {
 }
 
 /* ─── Single Post Card (Facebook style) ─────────────────── */
+function PostImage({ src, title }) {
+  const { t } = useLanguage();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [size, setSize] = useState(null);
+  const imageWidth = size
+    ? `min(100%, ${size.width}px, calc(var(--news-preview-height) * ${size.width / size.height}))`
+    : undefined;
+
+  return (
+    <div className="post-card__media">
+      <button type="button" className="post-card__img" style={{ width: imageWidth }}
+        aria-label={t.news.previewPostImage.replace('{title}', title || '')}
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setPreviewOpen(true);
+        }}>
+        <img src={src} alt={title || ''} decoding="async" onLoad={event => {
+          const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+          if (width && height) setSize({ width, height });
+        }} />
+      </button>
+      <Image.PreviewGroup items={[{ src, alt: title || '' }]} preview={{
+        visible: previewOpen,
+        onVisibleChange: setPreviewOpen,
+        rootClassName: 'news-image-preview',
+        zIndex: 1200,
+        focusTriggerAfterClose: true,
+      }} />
+    </div>
+  );
+}
+
+function scrollToPost(card) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+}
+
 function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
   const { t, lang } = useLanguage();
   const [showComments, setShowComments] = useState(!!focused);
@@ -361,7 +398,7 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
   useEffect(() => {
     if (!focused) return;
     setShowComments(true);
-    const id = setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    const id = setTimeout(() => scrollToPost(cardRef.current), 120);
     return () => clearTimeout(id);
   }, [focused]);
   const [commentCount, setCommentCount] = useState(post.commentCount ?? 0);
@@ -445,16 +482,7 @@ function PostCard({ post, canEdit, onEdit, onDelete, focused }) {
         )}
       </div>
 
-      {post.coverImage && (
-        <div className="post-card__media">
-          <Image
-            src={imgSrc(post.coverImage)}
-            alt={post.title || ''}
-            preview={{ mask: null }}
-            rootClassName="post-card__img"
-          />
-        </div>
-      )}
+      {post.coverImage && <PostImage key={post.coverImage} src={imgSrc(post.coverImage)} title={post.title} />}
 
       <footer className="post-card__foot">
         <button
@@ -484,7 +512,7 @@ function PendingPostCard({ post, onApprove, onReject, focused, focusKey, fresh }
   const cardRef = React.useRef(null);
   useEffect(() => {
     if (!focused) return undefined;
-    const id = setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    const id = setTimeout(() => scrollToPost(cardRef.current), 120);
     return () => clearTimeout(id);
   }, [focused, focusKey]);
 

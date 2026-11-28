@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import api from '../../api/axios';
 import { useDepartmentPage, getDeptTheme } from './useDepartmentPage';
+import { getAppScrollElement } from '../../utils/appScroll';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { initializeForm, guardedClose, rules as makeRules } from '../../utils/formGuard';
 import PersonnelFormModal, { HiddenSubmit } from '../Personnel/PersonnelForm';
@@ -286,7 +287,7 @@ export default function DepartmentPage() {
   };
   const closeDetails = () => {
     if (wide) {
-      const element = workspaceRef.current?.closest('.app-content');
+      const element = getAppScrollElement(workspaceRef.current);
       if (element) scrollRestore.current = { element, top: element.scrollTop };
       restoreFocus();
     }

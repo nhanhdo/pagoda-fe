@@ -1254,7 +1254,7 @@ body {
 .not-found { height: 100dvh; overflow-y: auto; background: #f9f2e7; }
 .not-found__mark { font-size: 48px; line-height: 1; color: var(--ui-primary); }
 .not-found__code { margin: 0; color: var(--ui-heading); font: 700 clamp(48px, 8vw, 88px)/1 Georgia, serif; }
-.not-found__body { animation: m-rise var(--ui-enter) var(--ui-ease) backwards; }
+.not-found__body { min-height: 100%; animation: m-rise var(--ui-enter) var(--ui-ease) backwards; }
 
 @media (pointer: coarse) {
   .app-route .personnel-table td .ant-btn-icon-only,
@@ -1487,7 +1487,60 @@ body {
   transition: grid-template-columns 210ms var(--ui-ease);
 }
 .app-shell.admin-shell--compact { --sidebar-width: 72px; }
-.app-shell.admin-shell--mobile { grid-template-columns: minmax(0, 1fr); transition: none; }
+.app-shell.admin-shell--mobile {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: visible;
+  transition: none;
+}
+html:has(.admin-shell--mobile) {
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px));
+}
+html:has(.admin-shell--mobile) body,
+#root:has(.admin-shell--mobile) {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+/* Public routes use the same document scrolling model on phones. */
+@media (max-width: 767px) {
+  html:has(:is(.hp:not(.hp--showcase), .lg-root, .not-found)) {
+    height: auto;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+  html:has(:is(.hp:not(.hp--showcase), .lg-root, .not-found)) body,
+  #root:has(:is(.hp:not(.hp--showcase), .lg-root, .not-found)) {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+  #root :is(.hp:not(.hp--showcase), .lg-root, .not-found) {
+    height: auto;
+    overflow: visible;
+  }
+  #root :is(.hp:not(.hp--showcase) > .hp__stage, .lg-root .lg-center, .not-found__body) {
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+}
+html:has(.admin-shell--drawer-open),
+html:has(.admin-shell--mobile):has(:is(.ant-modal-wrap, .ant-image-preview-wrap):not([style*="display: none"])) {
+  overflow: hidden;
+}
+.admin-shell--mobile > .admin-header {
+  position: sticky;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+}
 .admin-shell--navigation > .admin-header { grid-column: 1 / -1; grid-row: 1; }
 .admin-shell--navigation > .app-content { grid-column: 2; grid-row: 2; min-width: 0; }
 .admin-shell--mobile > .app-content { grid-column: 1; }
@@ -1789,11 +1842,10 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
 
 /* Fixed glass shortcuts on mobile, with room for the last item in the scroll area. */
 :is(.admin-shell--mobile, .admin-mobile-notifications) {
-  --admin-bottom-height: 54px;
+  --admin-bottom-height: 60px;
   --admin-bottom-offset: calc(10px + env(safe-area-inset-bottom, 0px));
   --admin-bottom-clearance: calc(var(--admin-bottom-height) + var(--admin-bottom-offset) + 8px);
 }
-.admin-shell--mobile .app-content { scroll-padding-bottom: var(--admin-bottom-clearance); }
 .admin-bottom-nav {
   position: fixed;
   inset-inline-start: calc(12px + env(safe-area-inset-left, 0px));
@@ -1811,8 +1863,21 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
   .admin-bottom-nav { background-color: rgba(248, 243, 237, .72); }
 }
 .admin-bottom-nav[hidden] { display: none; }
+.admin-bottom-nav {
+  transition: transform 180ms ease, opacity 160ms ease;
+}
+.admin-bottom-nav--scroll-hidden:not(:has(:focus-visible, [aria-expanded="true"])) {
+  transform: translateY(calc(100% + var(--admin-bottom-offset) + 16px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-bottom-nav { transition: none; }
+}
 .admin-bottom-nav__item {
   display: flex;
+  flex-direction: column;
+  gap: 3px;
   align-items: center;
   justify-content: center;
   min-width: 44px;
@@ -1828,13 +1893,17 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
   cursor: pointer;
   touch-action: manipulation;
 }
-.admin-bottom-nav__item :is(.anticon, .ant-badge) { font-size: 21px; line-height: 1; }
+.admin-bottom-nav__item :is(.anticon, .ant-badge) { font-size: 19px; line-height: 1; }
 .admin-bottom-nav__item:is([aria-current="page"], [aria-expanded="true"]) {
   border-color: #d7b99685;
   background: #f5e4d1;
   color: var(--nav-glass-accent);
 }
 .admin-bottom-nav__item:focus-visible { outline-offset: -2px; }
+.admin-bottom-nav__label { font-size: 11px; font-weight: 650; line-height: 1.2; white-space: nowrap; }
+@media (max-width: 350px) {
+  .admin-bottom-nav__label { font-size: 10px; }
+}
 .admin-mobile-notifications.ant-popover {
   position: fixed;
   top: auto !important;
@@ -1848,4 +1917,29 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
 .admin-mobile-notifications .notif__list {
   max-height: min(400px, calc(100dvh - 145px - env(safe-area-inset-bottom, 0px)));
   overscroll-behavior-y: contain;
+}
+
+/* Mobile news uses an overlay header above the actual scrolling content. */
+.app-shell.admin-shell--mobile-news {
+  --news-topbar-height: 48px;
+  --news-topbar-clearance: calc(var(--news-topbar-height) + var(--admin-inset) + env(safe-area-inset-top, 0px));
+  position: relative;
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+.admin-shell--mobile-news > .admin-header {
+  position: fixed;
+  inset: env(safe-area-inset-top, 0px) 0 auto;
+  transition: transform 180ms ease, opacity 160ms ease, visibility 0s;
+}
+.admin-shell--mobile-news > .admin-header--hidden {
+  transform: translateY(calc(-100% - var(--admin-inset) - env(safe-area-inset-top, 0px)));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 180ms ease, opacity 160ms ease, visibility 0s 180ms;
+}
+html:has(.admin-shell--mobile-news) { scroll-padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+.admin-shell--mobile-news .app-route { padding-top: var(--news-topbar-clearance); }
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell--mobile-news > .admin-header { transition: none; }
 }

@@ -125,5 +125,8 @@
 }
 @media (max-width: 420px) {
   .rd-stats { grid-template-columns: minmax(0, 1fr); }
+  .rd-kind .ant-segmented-item { min-width: 0; }
+  .rd-kind .ant-segmented-item-label { padding-inline: 2px; white-space: normal; }
+  .rd-seg { justify-content: center; flex-wrap: wrap; gap: 2px 4px; line-height: 1.2; vertical-align: middle; }
   .rd-seg svg { display: none; }
 }

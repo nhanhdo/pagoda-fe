@@ -48,14 +48,17 @@ function useHomeMotion(pageRef, stageRef, enabled) {
     const page = pageRef.current;
     const stage = stageRef.current;
     const media = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const mobile = window.matchMedia("(max-width: 767px)");
     let stageVisible = true;
     let frame = 0;
 
     const update = () => {
       frame = 0;
       if (!stageVisible) return;
-      const travel = Math.max(40, Math.min(490, page.scrollHeight - page.clientHeight));
-      const progress = Math.max(0, Math.min(page.scrollTop / travel, 1));
+      const scroll = mobile.matches ? document.scrollingElement : page;
+      if (!scroll) return;
+      const travel = Math.max(40, Math.min(490, scroll.scrollHeight - scroll.clientHeight));
+      const progress = Math.max(0, Math.min(scroll.scrollTop / travel, 1));
       const offset = media.matches ? progress * 22 : 0;
       stage.style.setProperty("--hp-scroll", `${offset}px`);
     };
@@ -65,23 +68,29 @@ function useHomeMotion(pageRef, stageRef, enabled) {
     };
 
     let observer;
-    if ("IntersectionObserver" in window) {
+    const observeStage = () => {
+      observer?.disconnect();
+      if (!("IntersectionObserver" in window)) return;
       observer = new IntersectionObserver(([entry]) => {
         stageVisible = entry.isIntersecting;
         stage.toggleAttribute("data-offscreen", !stageVisible);
         queueUpdate();
-      }, { root: page });
+      }, { root: mobile.matches ? null : page });
       observer.observe(stage);
-    }
-
+    };
+    observeStage();
+    mobile.addEventListener("change", observeStage);
     update();
     page.addEventListener("scroll", queueUpdate, { passive: true });
+    window.addEventListener("scroll", queueUpdate, { passive: true });
     media.addEventListener("change", queueUpdate);
     window.addEventListener("resize", queueUpdate);
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
       page.removeEventListener("scroll", queueUpdate);
+      window.removeEventListener("scroll", queueUpdate);
+      mobile.removeEventListener("change", observeStage);
       media.removeEventListener("change", queueUpdate);
       window.removeEventListener("resize", queueUpdate);
     };

@@ -15,11 +15,9 @@ export default function NotFoundPage() {
   const home = user ? '/app/dashboard' : '/';
 
   return (
-    // html/body don't scroll (the app shell does), so this page scrolls itself on short screens
     <main className="not-found">
       <div style={{ position: 'fixed', top: 14, right: 14, zIndex: 2 }}><LangToggle /></div>
       <div className="not-found__body" style={{
-        minHeight: '100%',
         display: 'flex', flexDirection: 'column',
         alignItems: 'center', justifyContent: 'center',
         gap: 20, padding: '56px 24px 32px', textAlign: 'center',

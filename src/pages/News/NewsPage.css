@@ -125,13 +125,35 @@
 .post-card__event-info { display: grid; gap: 3px; margin-top: 5px; color: #655447; font-size: 13px; overflow-wrap: anywhere; }
 .post-card__event-info .anticon { margin-inline-end: 5px; }
 .post-card__media {
+  --news-preview-height: 58vh;
+  --news-preview-height: 58svh;
+  display: flex;
+  justify-content: center;
   margin: 0 var(--post-pad) 12px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #f7f4f0;
 }
-.post-card__img.ant-image { display: block; width: 100%; }
-.post-card__img .ant-image-img { display: block; width: 100%; max-height: min(440px, 68vh); object-fit: contain; cursor: zoom-in; }
+.post-card__img {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.post-card__img img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: var(--news-preview-height);
+  object-fit: contain;
+  border-radius: inherit;
+}
+@media (max-width: 767px) {
+  .post-card__media {
+    --news-preview-height: 57vh;
+    --news-preview-height: 57svh;
+  }
+}
 .post-card__foot { display: flex; padding: 0 var(--post-pad); border-top: 1px solid #efe7dc; }
 .post-card__action {
   display: inline-flex;

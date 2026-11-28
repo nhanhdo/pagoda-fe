@@ -254,6 +254,7 @@
   .dept-hero__stats { width: 100%; }
   .dept-stat { flex: 1; min-width: 0; padding: 8px 10px; }
   .dept-stat strong { font-size: 19px; }
+  .dept-stat span { white-space: normal; overflow-wrap: anywhere; }
   .dept-search.ant-input-affix-wrapper { max-width: none; }
   .dept-grid { gap: 10px; }
   .dept-detail__actions .ant-btn, .dept-detail__section-head .ant-btn { min-height: 44px; }

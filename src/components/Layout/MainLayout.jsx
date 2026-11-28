@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useOutlet, useNavigate, useLocation } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
@@ -20,6 +20,7 @@ import { Fade } from '../AnimateUI/Effects';
 import api from '../../api/axios';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { getBuddhistHolidays } from '../../utils/lunarCalendar';
+import { getAppScrollElement } from '../../utils/appScroll';
 import { guardedClose, rules } from '../../utils/formGuard';
 
 const { Header, Content } = Layout;
@@ -391,6 +392,7 @@ function NotificationBell({ mobile = false }) {
         <Badge count={unread} size="small" offset={[3, 0]} color="#b74c52">
           <BellOutlined aria-hidden="true" />
         </Badge>
+        {mobile && <span className="admin-bottom-nav__label">{t.layout.mobileAlerts}</span>}
       </button>
     </Popover>
   );
@@ -485,12 +487,15 @@ export default function MainLayout() {
     localStorage.getItem(SIDEBAR_PREFERENCE) !== 'false'
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerGutter, setDrawerGutter] = useState(0);
   const [drawerViewport, setDrawerViewport] = useState(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [mobileNavHidden, setMobileNavHidden] = useState(false);
   const [pageQuery, setPageQuery] = useState('');
   const searchRef = useRef(null);
   const focusSearch = useRef(false);
   const mobileToggleRef = useRef(null);
+  const drawerCloseRef = useRef(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileData, setProfileData] = useState(null);
   const [changePassOpen, setChangePassOpen] = useState(false);
@@ -506,8 +511,12 @@ export default function MainLayout() {
   const reduceMotion = useReducedMotion();
   const contentRef = useRef(null);
   const isFirstNav = useRef(true);
+  useLayoutEffect(() => {
+    const scroll = getAppScrollElement(contentRef.current);
+    if (scroll) scroll.scrollTop = 0;
+  }, [location.pathname]);
+
   useEffect(() => {
-    if (contentRef.current) contentRef.current.scrollTop = 0;
     if (isFirstNav.current) { isFirstNav.current = false; return; }
     setNavState(1);
     const done  = setTimeout(() => setNavState(2), 340);
@@ -518,6 +527,33 @@ export default function MainLayout() {
   const screens = useBreakpoint();
   const isMobile = screens.md === false;
   const isPhone  = screens.sm === false;
+  const mobileNews = isMobile && location.pathname === '/app/news';
+  const linkedPost = mobileNews && new URLSearchParams(location.search).has('post');
+
+  useEffect(() => {
+    setMobileNavHidden(false);
+    const content = document.scrollingElement;
+    if (!isMobile || !content) return;
+
+    const readTop = () => Math.max(0, Math.min(content.scrollTop, content.scrollHeight - content.clientHeight));
+    let lastTop = readTop();
+    let distance = 0;
+    const onScroll = () => {
+      const top = readTop();
+      const delta = top - lastTop;
+      lastTop = top;
+      if (delta) distance = Math.sign(distance) === Math.sign(delta) ? distance + delta : delta;
+      if (top < 20 || distance < -10) {
+        setMobileNavHidden(false);
+        distance = 0;
+      } else if (top > 56 && distance > 18) {
+        setMobileNavHidden(true);
+        distance = 0;
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isMobile, location.pathname]);
 
   const PAGE_TITLES = {
     '/app/dashboard':          { label: t.layout.pageTitle.dashboard,        icon: <AppstoreOutlined /> },
@@ -724,7 +760,7 @@ export default function MainLayout() {
             <span className="sb-brand__text" aria-hidden={collapsed}>{t.app.title1} <strong>{t.app.title2}</strong></span>
           </button>
         </Tooltip>
-        <button type="button" className="sb-toggle" aria-label={toggleLabel}
+        <button type="button" className="sb-toggle" ref={isMobile ? drawerCloseRef : undefined} aria-label={toggleLabel}
           aria-expanded={isMobile ? drawerOpen : !collapsed} aria-controls="admin-navigation"
           onClick={() => isMobile ? closeDrawer() : saveCollapsed(!collapsed)}>
           {isMobile ? <CloseOutlined /> : collapsed ? <RightOutlined /> : <LeftOutlined />}
@@ -766,12 +802,14 @@ export default function MainLayout() {
   );
 
   return (
-    <Layout className={`app-shell admin-shell admin-shell--navigation${isMobile ? ' admin-shell--mobile' : ''}${collapsed ? ' admin-shell--compact' : ''}`}>
+    <Layout className={`app-shell admin-shell admin-shell--navigation${isMobile ? ' admin-shell--mobile' : ''}${collapsed ? ' admin-shell--compact' : ''}${mobileNews ? ' admin-shell--mobile-news' : ''}${isMobile && drawerOpen ? ' admin-shell--drawer-open' : ''}`}
+      style={isMobile && drawerOpen && drawerGutter ? { width: `calc(100% - ${drawerGutter}px)` } : undefined}>
       <a className="app-skip" href="#app-content" onClick={(event) => {
         event.preventDefault();
         contentRef.current?.focus({ preventScroll: true });
       }}>{t.layout.skipToContent}</a>
-      <Header className="admin-nav-glass admin-header" style={{ padding: isPhone ? '0 10px' : '0 16px', height: 56 }}>
+      <Header className={`admin-nav-glass admin-header${mobileNews && !linkedPost && mobileNavHidden ? ' admin-header--hidden' : ''}`}
+        style={{ padding: isPhone ? '0 10px' : '0 16px', height: mobileNews ? 'var(--news-topbar-height)' : 56 }}>
 
         {/* ── Navigation progress bar ── */}
         <div className="hdr-nav-progress" aria-hidden="true" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2, overflow: 'hidden', pointerEvents: 'none' }}>
@@ -805,19 +843,23 @@ export default function MainLayout() {
         <Drawer rootClassName="app-drawer" open={drawerOpen} onClose={closeDrawer}
           placement="left" width="min(288px, calc(100vw - 44px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))"
           closable={false}
+          autoFocus={false}
           rootStyle={drawerViewport ? {
             '--sb-visible-height': `${drawerViewport.height}px`,
             '--sb-visible-top': `${drawerViewport.top}px`,
           } : undefined}
           aria-label={t.layout.mainNav}
-          afterOpenChange={visible => { if (!visible) mobileToggleRef.current?.focus({ preventScroll: true }); }}
+          afterOpenChange={visible => {
+            const target = visible ? drawerCloseRef.current : mobileToggleRef.current;
+            target?.focus({ preventScroll: true });
+          }}
           styles={{ body: { padding: 0 } }}>
           {sidebarContent}
         </Drawer>
       )}
 
       <Content ref={contentRef} id="app-content" tabIndex={-1} className="app-content"
-        style={{ margin: 'var(--admin-inset)', overflowY: isMobile && drawerOpen ? 'hidden' : 'auto', overflowX: 'hidden', scrollbarGutter: 'stable', position: 'relative', zIndex: 1, flex: 1, minHeight: 0 }}>
+        style={{ margin: 'var(--admin-inset)', overflow: isMobile ? 'visible' : 'hidden auto', scrollbarGutter: isMobile ? undefined : 'stable', position: 'relative', zIndex: 1, flex: 1, minHeight: 0 }}>
         <Fade
           key={location.pathname}
           className="app-route"
@@ -833,18 +875,24 @@ export default function MainLayout() {
       </Content>
 
       {isMobile && (
-        <nav className="admin-nav-glass admin-bottom-nav" aria-label={t.layout.mobileNavigation} hidden={keyboardOpen}>
+        <nav className={`admin-nav-glass admin-bottom-nav${mobileNavHidden ? ' admin-bottom-nav--scroll-hidden' : ''}`}
+          aria-label={t.layout.mobileNavigation} hidden={keyboardOpen}>
           {mobileDestinations.map(({ path, label, icon }) => (
             <Link key={path} to={path} className="admin-bottom-nav__item" aria-label={label}
               aria-current={sectionPath === path ? 'page' : undefined}>
               <span aria-hidden="true">{icon}</span>
+              <span className="admin-bottom-nav__label">{label}</span>
             </Link>
           ))}
           <NotificationBell mobile />
           <button type="button" className="admin-bottom-nav__item" ref={mobileToggleRef} aria-label={t.layout.mobileMenu}
-            onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen}
+            onClick={() => {
+              setDrawerGutter(Math.max(0, window.innerWidth - document.documentElement.clientWidth));
+              setDrawerOpen(true);
+            }} aria-expanded={drawerOpen}
             aria-controls={drawerOpen ? 'admin-navigation' : undefined}>
             <MenuUnfoldOutlined aria-hidden="true" />
+            <span className="admin-bottom-nav__label">{t.layout.mobileMenu}</span>
           </button>
         </nav>
       )}

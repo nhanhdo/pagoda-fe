@@ -10,6 +10,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import LotusEmpty from '../../components/LotusEmpty/LotusEmpty';
 import { useAuth } from '../../contexts/AuthContext';
+import { getAppScrollElement } from '../../utils/appScroll';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useCreateParam } from '../../utils/useCreateParam';
 import { exportToExcel } from '../../utils/exportData';
@@ -98,7 +99,7 @@ export default function PersonnelList() {
   const closeEditor = () => setEditor(current => ({ ...current, open: false }));
   useCreateParam(() => openEditor(null), editable);
 
-  const scrollContainer = () => root.current?.closest('.ant-layout-content');
+  const scrollContainer = () => getAppScrollElement(root.current);
   const detailLink = (r) => ({ to: `/app/personnel/${r.id}`, state: { personnelList: true } });
   const rememberList = (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
