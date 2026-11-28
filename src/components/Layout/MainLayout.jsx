@@ -733,9 +733,9 @@ export default function MainLayout() {
   };
 
   const mobileDestinations = [
-    { path: '/app/dashboard', label: t.nav.dashboard, icon: <AppstoreOutlined /> },
-    { path: '/app/duty-schedule', label: t.layout.mobileDuty, icon: <CalendarOutlined /> },
-    { path: '/app/news', label: t.layout.mobileNews, icon: <NotificationOutlined /> },
+    { path: '/app/dashboard', accessibleLabel: t.nav.dashboard, label: t.layout.mobileHome, icon: <AppstoreOutlined /> },
+    { path: '/app/duty-schedule', accessibleLabel: t.nav.dutySchedule, label: t.layout.mobileDuty, icon: <CalendarOutlined /> },
+    { path: '/app/news', accessibleLabel: t.nav.news, label: t.layout.mobileNews, icon: <NotificationOutlined /> },
   ];
 
   const toggleLabel = isMobile || !collapsed ? t.layout.collapseMenu : t.layout.expandMenu;
@@ -877,8 +877,8 @@ export default function MainLayout() {
       {isMobile && (
         <nav className={`admin-nav-glass admin-bottom-nav${mobileNavHidden ? ' admin-bottom-nav--scroll-hidden' : ''}`}
           aria-label={t.layout.mobileNavigation} hidden={keyboardOpen}>
-          {mobileDestinations.map(({ path, label, icon }) => (
-            <Link key={path} to={path} className="admin-bottom-nav__item" aria-label={label}
+          {mobileDestinations.map(({ path, label, accessibleLabel, icon }) => (
+            <Link key={path} to={path} className="admin-bottom-nav__item" aria-label={accessibleLabel}
               aria-current={sectionPath === path ? 'page' : undefined}>
               <span aria-hidden="true">{icon}</span>
               <span className="admin-bottom-nav__label">{label}</span>

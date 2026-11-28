@@ -148,6 +148,12 @@
   object-fit: contain;
   border-radius: inherit;
 }
+@media (min-width: 992px) {
+  #news-panel-article .post-card__media {
+    --news-preview-height: 80vh;
+    --news-preview-height: 80svh;
+  }
+}
 @media (max-width: 767px) {
   .post-card__media {
     --news-preview-height: 57vh;

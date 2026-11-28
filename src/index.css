@@ -1860,7 +1860,7 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
   border-radius: 999px;
 }
 @supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
-  .admin-bottom-nav { background-color: rgba(248, 243, 237, .72); }
+  .admin-bottom-nav { background-color: rgba(248, 243, 237, .86); }
 }
 .admin-bottom-nav[hidden] { display: none; }
 .admin-bottom-nav {
@@ -1882,7 +1882,7 @@ button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 4px 1px;
+  padding: 4px 0;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
