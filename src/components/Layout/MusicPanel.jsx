@@ -71,6 +71,7 @@ export default function MusicPanel({ mobile }) {
   const [link, setLink] = useState('');
   const [error, setError] = useState(false);
   const [playing, setPlaying] = useState(null);
+  const [useStandardEmbed, setUseStandardEmbed] = useState(false);
   const trigger = useRef(null);
   const desktopDialog = useRef(null);
   const [position, setPosition] = useState(null);
@@ -161,6 +162,7 @@ export default function MusicPanel({ mobile }) {
 
   function play(id) {
     setPosition(null);
+    setUseStandardEmbed(false);
     setPlaying(id);
     close();
   }
@@ -213,8 +215,12 @@ export default function MusicPanel({ mobile }) {
           onClick={stopPlayer} />
       </header>
       <iframe key={playing} title={`YouTube · ${videoTitle(playing)}`}
-        src={`https://www.youtube-nocookie.com/embed/${playing}?autoplay=1&playsinline=1&rel=0`}
+        src={`https://${useStandardEmbed ? 'www.youtube.com' : 'www.youtube-nocookie.com'}/embed/${playing}?autoplay=1&playsinline=1&rel=0`}
         allow="autoplay; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      <Button type="link" size="small" className="music-mini__retry"
+        onClick={() => setUseStandardEmbed(previous => !previous)}>
+        {label('Video bị chặn? Thử cách khác', 'Video blocked? Try another way')}
+      </Button>
     </section>,
     document.body
   );
