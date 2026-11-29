@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Avatar, Tooltip, Result, Button, Alert, Dropdown } from 'antd';
 import PageSpinner from '../../components/PageSpinner/PageSpinner';
 import {
@@ -184,6 +184,38 @@ function Breakdown({ data, total, totalLabel, size = 172, thickness = 16 }) {
   );
 }
 
+function ScrollableSchedule({ label, children }) {
+  const region = useRef(null);
+  const [progress, setProgress] = useState(null);
+
+  useEffect(() => {
+    const element = region.current;
+    function update() {
+      const remaining = element.scrollHeight - element.clientHeight;
+      setProgress(remaining > 1 ? Math.round(100 * element.scrollTop / remaining) : null);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    observer.observe(element.firstElementChild);
+    element.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  return (
+    <>
+      <div ref={region} className="db-schedule-scroll" role="region" aria-label={label}
+        tabIndex={progress === null ? undefined : 0}>
+        {children}
+      </div>
+      {progress !== null && <progress className="db-schedule-progress" aria-label={label} value={progress} max={100} />}
+    </>
+  );
+}
+
 export default function Dashboard() {
   const { stats, dutyToday, upcomingEvents, loading, error, partialError, reload, displayName } = useDashboard();
   const { user } = useAuth();
@@ -191,8 +223,6 @@ export default function Dashboard() {
   const { t, lang } = useLanguage();
   const navigate = useNavigate();
   const d = t.dashboard;
-  const [showAllDuty, setShowAllDuty] = useState(false);
-  const DUTY_LIMIT = 5;
 
   if (loading) return <PageSpinner />;
   if (error) {
@@ -356,9 +386,9 @@ export default function Dashboard() {
           {dutyToday.length === 0 ? (
             <EmptyState icon={<ScheduleOutlined />} text={d.noDutyToday} actionLabel={d.createDuty} onAction={createAction('/app/duty-schedule')} />
           ) : (
-            <>
+            <ScrollableSchedule label={d.todayDuty}>
               <ul className="db-duty">
-                {(showAllDuty ? dutyToday : dutyToday.slice(0, DUTY_LIMIT)).map(r => {
+                {dutyToday.map(r => {
                   const person = r.personnel?.dharmName || r.personnel?.fullName || '—';
                   return (
                     <li key={r.id} className="db-duty__row">
@@ -375,15 +405,7 @@ export default function Dashboard() {
                   );
                 })}
               </ul>
-              {dutyToday.length > DUTY_LIMIT && (
-                <div className="list-toggle-row">
-                  <button type="button" className="list-toggle" aria-expanded={showAllDuty} onClick={() => setShowAllDuty(v => !v)}>
-                    {showAllDuty ? t.common.showLess : t.common.showAllN.replace('{n}', dutyToday.length)}
-                    <span className={`list-toggle__chev${showAllDuty ? ' is-up' : ''}`}>›</span>
-                  </button>
-                </div>
-              )}
-            </>
+            </ScrollableSchedule>
           )}
         </SectionCard>
 
@@ -405,33 +427,35 @@ export default function Dashboard() {
             {upcomingEvents.length === 0 ? (
               <EmptyState icon={<CalendarOutlined />} text={d.noUpcomingEvents} actionLabel={d.postNews} onAction={createAction('/app/news')} />
             ) : (
-              <div className="db-events">
-                {upcomingEvents.slice(0, 4).map(ev => {
-                  const day = ev.eventDate ? dayjs(ev.eventDate) : null;
-                  const diff = day ? day.startOf('day').diff(dayjs().startOf('day'), 'day') : null;
-                  const isToday = diff === 0;
-                  return (
-                    <button type="button" key={ev.id} className={`db-event${isToday ? ' is-today' : ''}`} onClick={() => navigate(`/app/news?post=${ev.id}`)}>
-                      <div className="db-event__tile">
-                        <span>{day ? day.toDate().toLocaleDateString(dateLocale, { month: 'short' }) : ''}</span>
-                        <strong>{day ? day.format('DD') : '—'}</strong>
-                      </div>
-                      <div className="db-event__info">
-                        <Tooltip title={ev.title}><div className="db-event__title">{ev.title}</div></Tooltip>
-                        <div className="db-event__meta">
-                          {ev.eventTime && <span><ClockCircleOutlined /> {ev.eventTime}</span>}
-                          {ev.eventLocation && <span className="db-event__loc"><EnvironmentOutlined /> {ev.eventLocation}</span>}
+              <ScrollableSchedule label={d.upcomingEvents}>
+                <div className="db-events">
+                  {upcomingEvents.map(ev => {
+                    const day = ev.eventDate ? dayjs(ev.eventDate) : null;
+                    const diff = day ? day.startOf('day').diff(dayjs().startOf('day'), 'day') : null;
+                    const isToday = diff === 0;
+                    return (
+                      <button type="button" key={ev.id} className={`db-event${isToday ? ' is-today' : ''}`} onClick={() => navigate(`/app/news?post=${ev.id}`)}>
+                        <div className="db-event__tile">
+                          <span>{day ? day.toDate().toLocaleDateString(dateLocale, { month: 'short' }) : ''}</span>
+                          <strong>{day ? day.format('DD') : '—'}</strong>
                         </div>
-                      </div>
-                      {diff != null && (
-                        <span className={`db-event__when${isToday ? ' is-today' : ''}`}>
-                          {isToday ? d.today : d.inDays.replace('{n}', diff)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="db-event__info">
+                          <Tooltip title={ev.title}><div className="db-event__title">{ev.title}</div></Tooltip>
+                          <div className="db-event__meta">
+                            {ev.eventTime && <span><ClockCircleOutlined /> {ev.eventTime}</span>}
+                            {ev.eventLocation && <span className="db-event__loc"><EnvironmentOutlined /> {ev.eventLocation}</span>}
+                          </div>
+                        </div>
+                        {diff != null && (
+                          <span className={`db-event__when${isToday ? ' is-today' : ''}`}>
+                            {isToday ? d.today : d.inDays.replace('{n}', diff)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </ScrollableSchedule>
             )}
           </SectionCard>
 
