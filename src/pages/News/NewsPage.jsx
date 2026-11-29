@@ -68,7 +68,7 @@ function CommentItem({ c, isReply, mention, fresh, canDel, onReply, onDelete }) 
         </div>
         <div className="cmt__meta">
           <Tooltip title={dayjs(c.createdAt).format('HH:mm · DD/MM/YYYY')}>
-            <span className="cmt__time">{dayjs(c.createdAt).fromNow()}</span>
+            <time className="cmt__time" dateTime={c.createdAt}>{dayjs(c.createdAt).fromNow()}</time>
           </Tooltip>
           <button type="button" className="cmt__act" onClick={() => onReply(c)}>{t.news.reply}</button>
           {canDel && (
@@ -103,8 +103,13 @@ function CommentComposer({ value, onChange, onSend, sending, placeholder, small,
             placeholder={placeholder}
             aria-label={placeholder}
             autoFocus={autoFocus}
+            readOnly={sending}
             autoSize={{ minRows: 1, maxRows: 5 }}
-            onPressEnter={e => { if (!e.shiftKey) { e.preventDefault(); onSend(); } }}
+            onPressEnter={e => {
+              if (e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              if (!sending && value.trim()) onSend();
+            }}
             onKeyDown={e => { if (e.key === 'Escape' && onCancel) { e.preventDefault(); onCancel(); } }}
             variant="borderless"
           />
@@ -199,7 +204,7 @@ function CommentSection({ postId, onCountChange }) {
   };
 
   const handleSend = async () => {
-    if (!inputVal.trim()) return;
+    if (submitting || !inputVal.trim()) return;
     setSubmitting(true);
     try {
       await send(inputVal);
@@ -221,7 +226,7 @@ function CommentSection({ postId, onCountChange }) {
   const cancelReply = () => { setReplyTo(null); setReplyVal(''); };
 
   const handleSendReply = async () => {
-    if (!replyVal.trim() || !replyTo) return;
+    if (replySending || !replyVal.trim() || !replyTo) return;
     setReplySending(true);
     try {
       await send(replyVal, replyTo.id);
@@ -264,7 +269,7 @@ function CommentSection({ postId, onCountChange }) {
   return (
     <div className="comment-section">
       {loadingCmt ? (
-        <div className="cmt-empty">{t.news.commentsLoading}</div>
+        <div className="cmt-empty" role="status">{t.news.commentsLoading}</div>
       ) : (
         <div className="cmt-list">
           {comments.length === 0 && <div className="cmt-empty">{t.news.noComments}</div>}
@@ -361,13 +366,12 @@ function PostImage({ src, title }) {
   const imageWidth = size
     ? `min(100%, ${size.width}px, calc(var(--news-preview-height) * ${size.width / size.height}))`
     : undefined;
-  const portrait = size && size.height > size.width;
 
   return (
     <div className="post-card__media">
       <button type="button"
-        className={`post-card__img${portrait ? ' post-card__img--portrait' : ''}`}
-        style={{ '--news-image-width': imageWidth, '--news-image-natural-width': portrait ? `${size.width}px` : undefined }}
+        className="post-card__img"
+        style={{ '--news-image-width': imageWidth }}
         aria-label={t.news.previewPostImage.replace('{title}', title || '')}
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
