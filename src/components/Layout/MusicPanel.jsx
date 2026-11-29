@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button, Drawer, Input, Popover } from 'antd';
 import { CheckOutlined, CloseOutlined, CustomerServiceOutlined, DeleteOutlined, ExportOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useLanguage } from '../../i18n/LanguageContext';
+import api from '../../api/axios';
 import './MusicPanel.css';
 
 const sample = 'lTRiuFIWV54';
@@ -33,12 +34,12 @@ function readPreferences() {
       color: palettes.some(([id]) => id === color) ? color : 'sand',
       videos: Array.isArray(saved?.videos)
         ? [...new Set(saved.videos.filter(id => typeof id === 'string' && videoId.test(id)))]
-        : [sample],
+        : [],
       titles: Object.fromEntries(Object.entries(saved?.titles ?? {}).filter(([id, title]) =>
         videoId.test(id) && typeof title === 'string' && title.trim())),
     };
   } catch {
-    return { color: 'sand', videos: [sample], titles: {} };
+    return { color: 'sand', videos: [], titles: {} };
   }
 }
 
@@ -66,6 +67,10 @@ export default function MusicPanel({ mobile }) {
   const title = label('Nhạc & hình nền', 'Music & wallpaper');
   const inputLabel = label('Dán liên kết YouTube', 'Paste a YouTube link');
   const [preferences, setPreferences] = useState(readPreferences);
+  const [videos, setVideos] = useState([]);
+  const [musicStatus, setMusicStatus] = useState('loading');
+  const [syncError, setSyncError] = useState('');
+  const savingMusic = useRef(false);
   const [wallpaperFade, setWallpaperFade] = useState(null);
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState('');
@@ -76,7 +81,23 @@ export default function MusicPanel({ mobile }) {
   const [position, setPosition] = useState(null);
   const drag = useRef(null);
   const playerBox = useRef(null);
-  const { videos, titles } = preferences;
+  const { titles } = preferences;
+  const legacyVideos = preferences.videos.filter(id => id !== sample && !videos.includes(id));
+
+  useEffect(() => {
+    if (!open || savingMusic.current) return;
+    const controller = new AbortController();
+    setMusicStatus('loading');
+    setSyncError('');
+    api.get('/auth/me/music', { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setVideos(data.videos);
+      setMusicStatus('ready');
+    }).catch(() => {
+      if (!controller.signal.aborted) setMusicStatus('error');
+    });
+    return () => controller.abort();
+  }, [open]);
   const videoTitle = id => id === sample ? 'Chú Dược Sư' : titles[id] || id;
 
   useEffect(() => {
@@ -131,23 +152,35 @@ export default function MusicPanel({ mobile }) {
     return () => document.removeEventListener('keydown', escape);
   }, [open, mobile]);
 
-  function add(event) {
+  async function updateMusic(action, ids) {
+    if (musicStatus !== 'ready' || savingMusic.current) return false;
+    savingMusic.current = true;
+    setMusicStatus('saving');
+    setSyncError('');
+    try {
+      const { data } = await api.patch('/auth/me/music', { action, videos: ids });
+      setVideos(data.videos);
+      return true;
+    } catch (error) {
+      setSyncError(error.response?.data?.code === 'MUSIC_LIMIT'
+        ? label('Danh sách đã đạt giới hạn 200 video.', 'The playlist has reached its 200-video limit.')
+        : label('Chưa lưu được thay đổi. Hãy thử lại.', 'Could not save your changes. Try again.'));
+      return false;
+    } finally {
+      savingMusic.current = false;
+      setMusicStatus('ready');
+    }
+  }
+
+  async function add(event) {
     event.preventDefault();
     const id = parseLink(link);
     if (!id) {
       setError(true);
       return;
     }
-    setPreferences(previous => previous.videos.includes(id)
-      ? previous
-      : { ...previous, videos: [...previous.videos, id] });
-    setLink('');
     setError(false);
-  }
-
-  function remove(id) {
-    setPreferences(previous => ({ ...previous, videos: previous.videos.filter(video => video !== id) }));
-
+    if (videos.includes(id) || await updateMusic('add', [id])) setLink('');
   }
 
   function chooseWallpaper(color) {
@@ -240,20 +273,30 @@ export default function MusicPanel({ mobile }) {
       <section>
         <h3>{label('Nhạc của bạn', 'Your music')}</h3>
         <form className="music-form" onSubmit={add}>
-          <Input value={link} placeholder={inputLabel} aria-label={inputLabel} aria-invalid={error}
+          <Input value={link} readOnly={musicStatus === 'saving'} placeholder={inputLabel} aria-label={inputLabel} aria-invalid={error}
             aria-describedby={error ? 'music-link-error' : undefined}
             onChange={event => { setLink(event.target.value); setError(false); }} />
-          <Button htmlType="submit">{label('Thêm', 'Add')}</Button>
+          <Button htmlType="submit" disabled={musicStatus !== 'ready'}>{label('Thêm', 'Add')}</Button>
         </form>
         {error && <p id="music-link-error" role="alert">
           {label('Hãy nhập liên kết video YouTube hợp lệ.', 'Enter a valid YouTube video link.')}
         </p>}
+        {musicStatus === 'loading' && <p role="status">{label('Đang tải danh sách nhạc…', 'Loading your playlist…')}</p>}
+        {musicStatus === 'error' && <p role="alert">
+          {label('Chưa tải được danh sách nhạc. Hãy mở lại bảng để thử lại.', 'Could not load your playlist. Reopen this panel to retry.')}
+        </p>}
+        {syncError && <p role="alert">{syncError}</p>}
+        {musicStatus === 'ready' && legacyVideos.length > 0 && (
+          <Button size="small" onClick={() => updateMusic('add', legacyVideos)}>
+            {label('Nhập nhạc đã lưu trên thiết bị này', 'Import music saved on this device')}
+          </Button>
+        )}
         <ul>
-          {preferences.videos.map(id => <li key={id}>
+          {videos.map(id => <li key={id}>
             <span>{videoTitle(id)}</span>
             <Button icon={<PlayCircleOutlined />} aria-label={`${label('Phát', 'Play')} ${videoTitle(id)}`}
               aria-pressed={playing === id} onClick={() => play(id)} />
-            <Button icon={<DeleteOutlined />} aria-label={`${label('Xóa', 'Remove')} ${videoTitle(id)}`} onClick={() => remove(id)} />
+            <Button icon={<DeleteOutlined />} aria-label={`${label('Xóa', 'Remove')} ${videoTitle(id)}`} disabled={musicStatus !== 'ready'} onClick={() => updateMusic('remove', [id])} />
           </li>)}
         </ul>
       </section>

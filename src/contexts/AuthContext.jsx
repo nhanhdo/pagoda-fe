@@ -25,6 +25,7 @@ export const AuthProvider = ({ children }) => {
   tRef.current = t;
   const logoutTimerRef = useRef(null);
   const warnTimerRef   = useRef(null);
+  const avatarVersion = useRef(0);
   const warnShownRef   = useRef(false);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       request?.abort();
+      const version = avatarVersion.current;
       const currentRequest = new AbortController();
       request = currentRequest;
       const isCurrent = () => !currentRequest.signal.aborted && localStorage.getItem('token') === token;
@@ -44,7 +46,8 @@ export const AuthProvider = ({ children }) => {
         if (!isCurrent()) return;
         if (!data?.id || !data?.role) throw new Error('Invalid session profile');
         const { id, username, role, personnel } = data;
-        const profile = { id, username, role, personnel };
+        const avatar = version === avatarVersion.current ? data.avatar : JSON.parse(localStorage.getItem('user'))?.avatar;
+        const profile = { id, username, role, personnel, avatar };
         localStorage.setItem('user', JSON.stringify(profile));
         setUser(profile);
       } catch {
@@ -157,12 +160,24 @@ export const AuthProvider = ({ children }) => {
     return () => clearInterval(id);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const updateAvatar = async photo => {
+    const token = localStorage.getItem('token');
+    const form = new FormData();
+    form.append('avatar', photo, 'avatar.jpg');
+    const { data } = await api.put('/auth/me/avatar', form);
+    if (localStorage.getItem('token') !== token) return;
+    avatarVersion.current += 1;
+    const stored = JSON.parse(localStorage.getItem('user'));
+    if (stored?.id === user.id) localStorage.setItem('user', JSON.stringify({ ...stored, avatar: data.avatar }));
+    setUser(previous => previous?.id === user.id ? { ...previous, avatar: data.avatar } : previous);
+  };
+
   const hasRole = (...roles) => roles.includes(user?.role);
   const isAdmin = () => user?.role === 'admin';
   const canManage = () => ['admin', 'truotri', 'thuki'].includes(user?.role);
 
   return (
-    <AuthContext.Provider value={{ user, loading, checkingSession, login, logout, hasRole, isAdmin, canManage }}>
+    <AuthContext.Provider value={{ user, loading, checkingSession, login, logout, updateAvatar, hasRole, isAdmin, canManage }}>
       {children}
     </AuthContext.Provider>
   );

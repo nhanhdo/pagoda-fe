@@ -2,15 +2,15 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useOutlet, useNavigate, useLocation } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import {
-  Layout, Dropdown, Space, Modal, Form, Input,
-  Descriptions, Tag, message, Select, Grid, Drawer,
-  Badge, Popover, Button, Empty, Tooltip, Skeleton,
+  Layout, Dropdown, Form, Input,
+  Tag, message, Select, Grid, Drawer,
+  Badge, Popover, Button, Empty, Tooltip,
 } from 'antd';
 import FormDialog from '../FormDialog/FormDialog';
 import {
   AppstoreOutlined, TeamOutlined, CalendarOutlined, CheckSquareOutlined,
   BookOutlined, HeartOutlined, TrophyOutlined, BankOutlined, NotificationOutlined,
-  LogoutOutlined, UserOutlined, KeyOutlined, MenuUnfoldOutlined, LeftOutlined, RightOutlined, CloseOutlined, SearchOutlined, SettingOutlined,
+  LogoutOutlined, KeyOutlined, MenuUnfoldOutlined, CameraOutlined, LeftOutlined, RightOutlined, CloseOutlined, SearchOutlined, SettingOutlined,
   BellOutlined, SafetyCertificateOutlined, DollarCircleOutlined, DownOutlined, CheckOutlined, CloudServerOutlined, AccountBookOutlined, FireOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,6 +21,7 @@ import { Fade } from '../AnimateUI/Effects';
 import api from '../../api/axios';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { getBuddhistHolidays } from '../../utils/lunarCalendar';
+import { imgSrc } from '../../pages/Personnel/personnelShared';
 import { getAppScrollElement } from '../../utils/appScroll';
 import { guardedClose, rules } from '../../utils/formGuard';
 
@@ -406,6 +407,18 @@ function normalizePageName(text) {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
 }
 
+function centerSelectedSidebarItem(nav) {
+  const selected = nav?.querySelector('.sb-item[aria-current="page"]');
+  if (!selected || nav.clientHeight === 0) return;
+
+  const itemBounds = selected.getBoundingClientRect();
+  const navBounds = nav.getBoundingClientRect();
+  const top = nav.scrollTop + itemBounds.top - navBounds.top
+    - (nav.clientHeight - itemBounds.height) / 2;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  nav.scrollTo({ top, behavior: reducedMotion ? 'instant' : 'smooth' });
+}
+
 function SidebarMenu({ groups, selectedKey, onSelect, collapsed, query, mobile }) {
   const { t } = useLanguage();
   const navRef = useRef(null);
@@ -433,6 +446,17 @@ function SidebarMenu({ groups, selectedKey, onSelect, collapsed, query, mobile }
     }))
     .filter(group => group.items.length > 0);
 
+  const hasSelectedItem = visibleGroups.some(group => group.items.some(item => item.key === selectedKey));
+
+  useEffect(() => {
+    if (hasSelectedItem && !search) centerSelectedSidebarItem(navRef.current);
+  }, [selectedKey, hasSelectedItem, search, collapsed, mobile]);
+
+  const selectItem = key => {
+    if (!mobile && key === selectedKey && !search) centerSelectedSidebarItem(navRef.current);
+    onSelect(key);
+  };
+
   const navigation = (
     <nav ref={navRef} id="admin-navigation" className="sb-nav" aria-label={t.layout.mainNav}
       onScroll={mobile ? updateScrollHint : undefined}>
@@ -445,7 +469,7 @@ function SidebarMenu({ groups, selectedKey, onSelect, collapsed, query, mobile }
                   <Dropdown placement="rightTop" autoFocus trigger={['click']} menu={{
                     items: group.items,
                     selectedKeys: [selectedKey],
-                    onClick: ({ key }) => onSelect(key),
+                    onClick: ({ key }) => selectItem(key),
                   }}>
                     <button type="button" className="sb-group-trigger" aria-haspopup="menu" aria-label={group.label}>
                       {group.icon}
@@ -459,7 +483,7 @@ function SidebarMenu({ groups, selectedKey, onSelect, collapsed, query, mobile }
             {group.items.map(item => {
               const button = (
                 <button type="button" className="sb-item" aria-label={item.label}
-                  aria-current={selectedKey === item.key ? 'page' : undefined} onClick={() => onSelect(item.key)}>
+                  aria-current={selectedKey === item.key ? 'page' : undefined} onClick={() => selectItem(item.key)}>
                   <span className="sb-icon" aria-hidden="true">{item.icon}</span>
                   <span className="sb-label" aria-hidden={collapsed}>{item.label}</span>
                 </button>
@@ -483,6 +507,24 @@ function SidebarMenu({ groups, selectedKey, onSelect, collapsed, query, mobile }
   ) : navigation;
 }
 
+async function prepareAccountAvatar(file) {
+  const image = await createImageBitmap(file);
+  try {
+    const size = Math.min(image.width, image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 192;
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, 192, 192);
+    context.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 192, 192);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Avatar encoding failed')), 'image/jpeg', 0.84);
+    });
+  } finally {
+    image.close();
+  }
+}
+
 export default function MainLayout() {
   const [sidebarPreference, setSidebarPreference] = useState(() =>
     localStorage.getItem(SIDEBAR_PREFERENCE) !== 'false'
@@ -497,13 +539,15 @@ export default function MainLayout() {
   const focusSearch = useRef(false);
   const mobileToggleRef = useRef(null);
   const drawerCloseRef = useRef(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileData, setProfileData] = useState(null);
   const [changePassOpen, setChangePassOpen] = useState(false);
   const [changePassLoading, setChangePassLoading] = useState(false);
   const [changePassForm] = Form.useForm();
   const [navState, setNavState] = useState(0); // 0=idle 1=loading 2=done
-  const { user, logout } = useAuth();
+  const { user, logout, updateAvatar } = useAuth();
+  const avatarInputRef = useRef(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState(null);
+  const avatarSrc = user?.avatar || imgSrc(user?.personnel?.photo);
   const navigate = useNavigate();
   const location = useLocation();
   const outlet = useOutlet();
@@ -675,24 +719,18 @@ export default function MainLayout() {
     }] : []),
   ];
 
+  const changePhotoLabel = lang === 'vi' ? 'Đổi ảnh đại diện' : 'Change profile photo';
   const userMenuItems = [
-    { key: 'profile',          icon: <UserOutlined />,   label: t.userMenu.profile },
+    { key: 'change-photo', icon: <CameraOutlined />, label: changePhotoLabel, disabled: avatarSaving },
     { key: 'change-password',  icon: <KeyOutlined />,    label: t.userMenu.changePassword },
     { type: 'divider' },
     { key: 'logout',           icon: <LogoutOutlined />, label: t.userMenu.logout, danger: true },
   ];
 
-  const handleUserMenu = async ({ key }) => {
+  const handleUserMenu = ({ key }) => {
     if (isMobile) closeDrawer();
     if (key === 'logout') { logout(); return; }
-    if (key === 'profile') {
-      setProfileData(null);
-      setProfileOpen(true);
-      try {
-        const res = await api.get('/auth/me');
-        setProfileData(res.data);
-      } catch { setProfileData(user); }
-    }
+    if (key === 'change-photo') avatarInputRef.current?.click();
     if (key === 'change-password') {
       changePassForm.resetFields();
       setChangePassOpen(true);
@@ -740,9 +778,32 @@ export default function MainLayout() {
   ];
 
   const toggleLabel = isMobile || !collapsed ? t.layout.collapseMenu : t.layout.expandMenu;
+  const avatarImage = avatarSrc && failedAvatar !== avatarSrc
+    ? <img src={avatarSrc} alt="" onError={() => setFailedAvatar(avatarSrc)} />
+    : initials;
+
+  const handleAvatarChange = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || avatarSaving) return;
+    if (!file.type.startsWith('image/') || file.size > 20 * 1024 * 1024) {
+      message.error(lang === 'vi' ? 'Hãy chọn tệp ảnh tối đa 20 MB.' : 'Choose an image up to 20 MB.');
+      return;
+    }
+    setAvatarSaving(true);
+    try {
+      await updateAvatar(await prepareAccountAvatar(file));
+      message.success(lang === 'vi' ? 'Đã cập nhật ảnh đại diện.' : 'Profile photo updated.');
+    } catch {
+      message.error(lang === 'vi' ? 'Không thể cập nhật ảnh đại diện.' : 'Could not update the profile photo.');
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
+
   const accountButton = (
     <button type="button" className="sb-account" aria-label={t.layout.accountMenu} aria-haspopup="menu">
-      <span className="hdr-avatar" aria-hidden="true">{initials}</span>
+      <span className="hdr-avatar" aria-hidden="true">{avatarImage}</span>
       <span className="sb-account__text" aria-hidden={collapsed}>
         <strong>{displayName}</strong>
         <small>{t.roles[user?.role] || user?.role}</small>
@@ -835,7 +896,7 @@ export default function MainLayout() {
 
         <div className="hdr-actions">
           <LangToggle />
-          <MusicPanel mobile={isMobile} />
+          <MusicPanel key={user?.id} mobile={isMobile} />
 
           {!isMobile && <NotificationBell />}
         </div>
@@ -869,10 +930,6 @@ export default function MainLayout() {
           style={{ minHeight: '100%', paddingBottom: isMobile ? 'var(--admin-bottom-clearance)' : 0 }}
         >
           {outlet}
-          <footer className="admin-glass admin-footer">
-            <span>{t.app.siteName}</span>
-            <span>{t.login.brandSubtitle}</span>
-          </footer>
         </Fade>
       </Content>
 
@@ -899,32 +956,7 @@ export default function MainLayout() {
         </nav>
       )}
 
-      <Modal open={profileOpen} onCancel={() => setProfileOpen(false)} footer={null}
-        title={<span style={{ color: '#5a3a22', fontWeight: 700 }}>{t.auth.profile}</span>} width={480}>
-        {!profileData && <Skeleton active paragraph={{ rows: 5 }} style={{ marginTop: 12 }} />}
-        {profileData && (
-          <Descriptions column={1} bordered size="small" style={{ marginTop: 8 }}>
-            <Descriptions.Item label={t.auth.username}><strong>{profileData.username}</strong></Descriptions.Item>
-            <Descriptions.Item label={t.users.colRole}>
-              <span className="tbl-pill" style={{ color: '#a2652a', background: '#fbf1e4' }}>
-                {t.roles[profileData.role] || profileData.role}
-              </span>
-            </Descriptions.Item>
-            {profileData.personnel && <>
-              <Descriptions.Item label={t.common.dharmName}>{profileData.personnel.dharmName || '—'}</Descriptions.Item>
-              <Descriptions.Item label={t.common.name}>{profileData.personnel.fullName || '—'}</Descriptions.Item>
-              <Descriptions.Item label={t.common.email}>{profileData.personnel.email || '—'}</Descriptions.Item>
-              <Descriptions.Item label={t.personnel.colPhone}>{profileData.personnel.phone || '—'}</Descriptions.Item>
-              <Descriptions.Item label={t.personnel.colPosition}>{profileData.personnel.position ? (t.personnel.positions?.[profileData.personnel.position] || profileData.personnel.position.replace(/_/g, ' ')) : '—'}</Descriptions.Item>
-            </>}
-            <Descriptions.Item label={t.common.status}>
-              <span className="tbl-pill" style={profileData.isActive ? { color: '#3f8461', background: '#e8f4ed' } : { color: '#c4545d', background: '#fdeeee' }}>
-                <span className="tbl-pill__dot" />{profileData.isActive ? t.users.active : t.users.locked}
-              </span>
-            </Descriptions.Item>
-          </Descriptions>
-        )}
-      </Modal>
+      <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={handleAvatarChange} />
 
       <FormDialog open={changePassOpen} onCancel={() => guardedClose(changePassForm, () => setChangePassOpen(false), t)} onOk={() => changePassForm.submit()}
         okText={t.common.confirm} cancelText={t.common.cancel} maskClosable={false} destroyOnClose

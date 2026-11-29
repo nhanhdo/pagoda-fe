@@ -835,6 +835,7 @@ body {
   color: #fff; font-size: 14px; font-weight: 800;
   box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(196,127,54,.3);
 }
+.hdr-avatar > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .hdr-avatar--lg { width: 46px; height: 46px; font-size: 18px; }
 .hdr-avatar__status {
   position: absolute; right: -1px; bottom: -1px;
@@ -1426,17 +1427,6 @@ body {
     border-color: var(--nav-glass-control-border);
   }
 }
-.admin-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin-top: 16px;
-  padding: 12px 18px;
-  font-size: 13px;
-}
-.admin-footer span:first-child { font-weight: 700; }
-.admin-footer span:last-child { color: #6d5e51; }
 @media (max-width: 767px) {
   .app-shell.admin-shell { --admin-inset: 8px; }
 }
