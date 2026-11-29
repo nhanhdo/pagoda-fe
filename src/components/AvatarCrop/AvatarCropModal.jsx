@@ -140,7 +140,7 @@ export default function AvatarCropModal({ open, src, initial, onCancel, onDone }
       footer={[
         <Button key="reset" icon={<UndoOutlined />} onClick={() => { setZoom(1); setPos({ x: 0, y: 0 }); }} disabled={!nat}>{C.cropReset}</Button>,
         <Button key="cancel" onClick={onCancel}>{t.common.cancel}</Button>,
-        <Button key="ok" type="primary" onClick={handleApply} loading={busy} disabled={!nat}>{C.cropApply}</Button>,
+        <Button key="ok" type="primary" className="add-action" onClick={handleApply} loading={busy} disabled={!nat}>{C.cropApply}</Button>,
       ]}
     >
       <div className="acrop">

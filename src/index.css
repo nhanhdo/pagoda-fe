@@ -754,11 +754,11 @@ body {
 /* ═══════════════════════════════════════════════════════
    LIGHT THEME POLISH
 ═══════════════════════════════════════════════════════ */
-.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action) {
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.form-dialog *) {
   background: linear-gradient(135deg, #d4914a 0%, #c47f36 55%, #b5702a 100%);
   border: none;
 }
-.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):hover {
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.form-dialog *):hover {
   background: linear-gradient(135deg, #dc9d57 0%, #cc8a40 55%, #bd7930 100%) !important;
 }
 .ant-btn-default:not(:disabled):not(.ant-btn-dangerous):not(.add-action):hover { border-color: #d9b483 !important; color: #a2652a !important; }
@@ -1203,13 +1203,13 @@ body {
 :where(.app-shell,.lg-root,.hp,.not-found) :is(a,button,[tabindex]):focus-visible {
   outline: 2px solid var(--ui-focus); outline-offset: 2px;
 }
-.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.excel-export) {
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.form-dialog *):not(.excel-export) {
   background: var(--ui-button-fill) !important;
   border-color: transparent;
   color: var(--ui-button-ink);
   box-shadow: none;
 }
-.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.excel-export):is(:hover,:focus-visible) {
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):not(.add-action):not(.form-dialog *):not(.excel-export):is(:hover,:focus-visible) {
   background: var(--ui-button-hover) !important;
   border-color: #975a27;
   color: var(--ui-button-ink);
@@ -1811,18 +1811,18 @@ html:has(.admin-shell--mobile):has(:is(.ant-modal-wrap, .ant-image-preview-wrap)
   .sb-panel :is(.sb-item,.sb-label,.sb-brand__text,.sb-account__text) { transition: none; }
 }
 
-/* Creation actions share the same light green treatment in pages and dialog portals. */
-button.add-action:not(:disabled):not(.ant-btn-disabled) {
+/* Creation and form confirmation actions share the same light green treatment. */
+:is(button.add-action, .form-dialog button.ant-btn-primary):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-dangerous) {
   background: #dcefe3;
   border-color: #a6cbb6;
   color: #24553e;
 }
-button.add-action:not(:disabled):not(.ant-btn-disabled):is(:hover, :focus-visible) {
+:is(button.add-action, .form-dialog button.ant-btn-primary):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-dangerous):is(:hover, :focus-visible) {
   background: #cce7d7;
   border-color: #76a98d;
   color: #1b4834;
 }
-button.add-action:not(:disabled):not(.ant-btn-disabled):focus-visible {
+:is(button.add-action, .form-dialog button.ant-btn-primary):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-dangerous):focus-visible {
   outline: 2px solid #417a5b;
   outline-offset: 2px;
 }
